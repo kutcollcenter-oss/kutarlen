@@ -22,6 +22,11 @@
   let profileTab = 'main'; // открытая вкладка «Профиля»
   // Вкладки «Профиля»: на телефоне — строкой вверху страницы, на компьютере — подпунктами в боковом меню
   const PROFILE_TABS = [['main', 'Основное'], ['texts', 'Тексты сайта'], ['ky', 'Кыргызча'], ['news', 'Новости'], ['pw', 'Пароль']];
+  // Разделы страницы «Менеджеры» (04.12.2026): в боковом меню на компьютере — подпунктами, как у «Профиля».
+  // Нажали — раздел раскрывается и страница прокручивается к нему. [ключ, подпись, id блока]
+  const OWNER_SECS = [['list', 'Все менеджеры', 'mgrTop'], ['add', 'Добавить менеджера', 'addCard'], ['tariffs', 'Тарифы и /partner', 'tarCard'],
+    ['money', 'Учёт денег', 'mnyCard'], ['shop', 'Учёт товаров', 'shpCard'], ['wa', 'Номера из WhatsApp', 'waCard'], ['promo', 'Промокоды', 'promoCard'], ['ai', 'ИИ-помощник', 'aiCard']];
+  let ownerSec = 'list'; // открытый раздел «Менеджеров»
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const cur = type => (cashLike(type) ? settings.currencyCash || '$' : settings.currencyInstallment || 'сом');
@@ -263,12 +268,13 @@
     const top = items.map(([h, label, , , ext]) => `<a ${href(h, ext)} class="tl${active === h ? ' on' : ''}${ext ? ' ext' : ''}">${label}${ext ? ' ↗' : ''}</a>`).join('');
     const bottom = items.map(([h, label, icon, , ext]) => `<a ${href(h, ext)} class="${active === h ? 'on' : ''}${ext ? ' ext' : ''}">${icon}<span>${label}</span></a>`).join('');
     // Компьютер: боковое меню слева, как «Параметры» Windows (27.11.2026): аватар и имя, разделы, под «Профилем» — его вкладки
+    const mgrSubs = OWNER_SECS.map(([k, l]) => `<a href="#realtors/${k}" class="side-sub${active === 'realtors' && ownerSec === k ? ' on' : ''}" data-osec="${k}">${l}</a>`).join('');
     const subs = PROFILE_TABS.map(([t, l]) => `<a href="#settings/${t}" class="side-sub${active === 'settings' && profileTab === t ? ' on' : ''}" data-ptab-link="${t}">${l}</a>`).join('');
     const photo = settings && settings.photo;
     const side = `<aside class="side" aria-label="Разделы кабинета">
       <div class="side-me">${photo ? `<img src="${esc(photo)}" alt="">` : `<span class="side-ava">${esc(String(me.realtor.name || '?').trim().charAt(0).toUpperCase())}</span>`}
         <div><b>${esc(me.realtor.name)}</b><small>${isOwner() ? 'Владелец сервиса' : 'Кабинет менеджера'}</small></div></div>
-      <nav class="side-nav">${items.map(([h, label, icon, , ext]) => `<a ${href(h, ext)} class="side-a${active === h ? ' on' : ''}${ext ? ' ext' : ''}">${icon}<span>${label}${ext ? ' ↗' : ''}</span></a>${h === 'settings' ? `<div class="side-subs">${subs}</div>` : ''}`).join('')}</nav>
+      <nav class="side-nav">${items.map(([h, label, icon, , ext]) => `<a ${href(h, ext)} class="side-a${active === h ? ' on' : ''}${ext ? ' ext' : ''}">${icon}<span>${label}${ext ? ' ↗' : ''}</span></a>${h === 'settings' ? `<div class="side-subs">${subs}</div>` : h === 'realtors' ? `<div class="side-subs">${mgrSubs}</div>` : ''}`).join('')}</nav>
       <button type="button" class="side-out" id="logoutSide">Выйти</button>
     </aside>`;
     return `${side}<div class="top"><div class="wrap">
@@ -1758,7 +1764,7 @@
 
       <div class="card" id="creds" hidden></div>
 
-      <details class="card" ${others.length ? '' : 'open'}><summary><b>+ Добавить менеджера</b></summary>
+      <details class="card" id="addCard" ${others.length ? '' : 'open'}><summary><b>+ Добавить менеджера</b></summary>
         <form id="nf" style="margin-top:12px">
           <label class="f"><span>Имя менеджера</span><input name="name" required placeholder="Айдана Асанова"></label>
           <div class="grid2">
@@ -1817,7 +1823,7 @@
           </div>
         </div>`).join('')}</div>
 
-      <details class="card"><summary><b>Тарифы и страница /partner</b> · цены, лимит квартир, ваш WhatsApp для продлений</summary>
+      <details class="card" id="tarCard"><summary><b>Тарифы и страница /partner</b> · цены, лимит квартир, ваш WhatsApp для продлений</summary>
         <form id="pfm" style="margin-top:12px">
           <div class="hint" style="margin-bottom:10px">Это страница по адресу <b>${esc(location.origin)}/partner</b> — её видят менеджеры, которых вы приглашаете.</div>
           <label class="f"><span>Название сервиса</span><input name="name" value="${esc(product.name)}"></label>
@@ -2129,6 +2135,22 @@
     };
   }
 
+  function openOwnerSec(k, smooth = true) {
+    const sec = OWNER_SECS.find(([x]) => x === k); if (!sec) return;
+    ownerSec = k;
+    document.querySelectorAll('[data-osec]').forEach(a => a.classList.toggle('on', a.dataset.osec === k));
+    if (location.hash !== `#realtors/${k}`) history.replaceState(null, '', `#realtors/${k}`);
+    if (k === 'list') { window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' }); return; }
+    const el = document.getElementById(sec[2]); if (!el) return;
+    if (el.tagName === 'DETAILS') el.open = true;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 16, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('[data-osec]');
+    if (!a || !document.getElementById('aiCard')) return; // не на странице «Менеджеры» — обычный переход
+    e.preventDefault(); openOwnerSec(a.dataset.osec);
+  });
+
   // ---------- Маршрутизация ----------
   async function route() {
     const h = location.hash.slice(1) || 'list';
@@ -2145,7 +2167,12 @@
         await renderSettings();
       }
       else if (h === 'analytics' || h === 'stats') await renderAnalytics();
-      else if (h === 'realtors') await renderRealtors();
+      else if (h === 'realtors' || h.startsWith('realtors/')) {
+        const k = h.split('/')[1];
+        ownerSec = OWNER_SECS.some(([x]) => x === k) ? k : 'list';
+        await renderRealtors();
+        openOwnerSec(ownerSec, false);
+      }
       else await renderList();
     } catch (e) { if (e.message !== 'auth') toast(e.message); }
   }
