@@ -736,7 +736,7 @@
       <div class="apt-row-txt"><div class="t">${esc(a.title || 'Без названия')}</div>
         <div class="s">${c.type === 'land' ? `Участок, ${a.area} сот.` : `${rooms(a.rooms)}, ${a.area} м² · от ${a.floorFrom || '—'} эт.`}</div>
         <div class="s">${line}</div>
-        <span class="badge badge-${c.type}">${TYPES[c.type]}</span></div>
+        <span class="badge badge-${c.type}">${TYPES[c.type]}</span>${a.sync === true ? ' <span class="badge badge-base" title="Цена, фото и описание обновляются сами — как у владельца">База Кут · обновляется сама</span>' : ''}</div>
       <button type="button" class="more-btn" data-more aria-label="Ещё действия">⋯</button>
     </div>`;
   }
@@ -767,6 +767,7 @@
 
     app.innerHTML = `${nav('list')}<div class="wrap">
       <h1>${isNewRecord ? 'Новая квартира' : esc(a.title || 'Квартира')}</h1>
+      ${a.sync === true ? '<div class="warn" style="margin:-4px 0 14px">Квартира из «Базы Кут»: цена, фото и описание обновляются сами, как у владельца. Если что-то измените и сохраните — она станет вашей и перестанет обновляться.</div>' : ''}
       <form id="ef">
         <div class="card">
           <div class="seg" id="type">
@@ -1766,8 +1767,8 @@
           </div>
           <label class="f"><span>Адрес сайта</span><div class="slug-in"><span>${esc(location.host)}/</span><input name="slug" autocapitalize="none" spellcheck="false" placeholder="из имени, например aydana"></div></label>
           <label class="f"><span>WhatsApp менеджера</span><input name="whatsapp" type="tel" placeholder="+996 …"></label>
-          <label class="f"><span>С кем работает</span><select name="companyId">${(cos || []).map(c => `<option value="${esc(c.id)}">Строительная компания «${esc(c.name)}»</option>`).join('')}<option value="none">Агентство, другой застройщик или другая страна</option></select>
-            <div class="hint">От этого зависит ИИ-помощник на сайте: у менеджера компании он рассказывает о её домах и истории, у агентства — только о квартирах и условиях самого менеджера</div></label>
+          <label class="f"><span>Сотрудник Кут?</span><select name="companyId">${(cos || []).map(c => `<option value="${esc(c.id)}">Да — сотрудник СК «${esc(c.name)}»</option>`).join('')}<option value="none">Нет — агентство, другой застройщик или другая страна</option></select>
+            <div class="hint">Сотруднику Кут сразу придут все ваши квартиры («База Кут»): что вы добавите, измените или удалите — у него обновится само, лимита квартир нет, ИИ на сайте рассказывает о Кут. Агентству — пустой сайт для своих квартир, ИИ о Кут молчит</div></label>
           <div class="grid2">
             <label class="f"><span>Оплачено до</span><input name="paidUntil" type="date" value="${inMonth}"></label>
             <label class="f"><span>Лимит квартир</span><input name="maxApartments" inputmode="numeric" value="${esc(product.includedApartments || 20)}"></label>

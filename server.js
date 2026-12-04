@@ -545,7 +545,7 @@ app.get('/api/admin/me', requireAuth, (req, res) => {
     company: (c => (c ? { name: c.name, sample: c.objects.slice(0, 6).map(o => o.name), total: c.objects.length, done: companies.stats(c).done.length, flatsDone: companies.stats(c).flatsDone } : null))(companies.companyOf(r)),
     realtor: {
       id: r.id, slug: r.slug, url: siteUrl(req, r), name: r.settings.name,
-      status: statusOf(r), plan: isOwnerRealtor(r) ? { paidUntil: '', maxApartments: 0 } : r.plan, count: aptsOf(r.id).length,
+      status: statusOf(r), plan: isOwnerRealtor(r) ? { paidUntil: '', maxApartments: 0 } : kut.isKut(r) ? { ...r.plan, maxApartments: 0 } : r.plan, count: aptsOf(r.id).length,
     },
     product: (({ name, whatsapp, priceMonth, price3, price6, includedApartments, extraPrice }) => ({ name, whatsapp, priceMonth, price3, price6, includedApartments, extraPrice }))(product()),
   });
@@ -697,7 +697,7 @@ function cleanPhotos(list) {
 
 // Лимит тарифа: maxApartments = 0 — без ограничения
 function overLimit(r) {
-  if (isOwnerRealtor(r)) return 0;
+  if (isOwnerRealtor(r) || kut.isKut(r)) return 0; // у сотрудников Кут лимита нет (решение 04.12.2026)
   const max = Number(r.plan && r.plan.maxApartments) || 0;
   return max && aptsOf(r.id).length >= max ? max : 0;
 }
@@ -754,6 +754,7 @@ app.post('/api/admin/apartments', requireAuth, async (req, res) => {
   await applyMap(a, req.body || {});
   syncComplex(a, req.body || {}, req); // адрес и карта — как у ЖК (новый ЖК — создаётся из этих полей)
   D().apartments.push(a);
+  if (isOwnerRealtor(req.realtor)) kut.ownerSaved(a); // новая квартира владельца — и у сотрудников Кут
   db.save();
   res.json(adminApt(req.realtor, a, req));
 });
@@ -761,6 +762,7 @@ app.post('/api/admin/apartments', requireAuth, async (req, res) => {
 app.put('/api/admin/apartments/:id', requireAuth, async (req, res) => {
   const a = findApt(req.realtor.id, req.params.id);
   if (!a) return res.status(404).json({ error: 'not found' });
+  const before = JSON.parse(JSON.stringify(a));
   Object.assign(a, pick(req.body || {}));
   await applyMap(a, req.body || {});
   syncComplex(a, req.body || {}, req); // адрес и карта — как у ЖК
@@ -770,6 +772,8 @@ app.put('/api/admin/apartments/:id', requireAuth, async (req, res) => {
     a.photos = photos;
     removed.forEach(removePhotoFiles);
   }
+  // Владелец изменил — меняется и у сотрудников Кут; менеджер изменил копию из базы — она становится его собственной
+  if (isOwnerRealtor(req.realtor)) kut.ownerSaved(a); else kut.managerEdited(a, before);
   db.save();
   res.json(adminApt(req.realtor, a, req));
 });
@@ -780,7 +784,9 @@ app.post('/api/admin/apartments/:id/duplicate', requireAuth, (req, res) => {
   const max = overLimit(req.realtor);
   if (max) return res.status(403).json(limitError(max));
   const copy = { ...a, id: db.newId(), photos: [...a.photos], tags: [...a.tags], createdAt: new Date().toISOString() };
+  delete copy.copiedFrom; delete copy.sync; // дубликат — своя квартира, не из базы
   D().apartments.push(copy);
+  if (isOwnerRealtor(req.realtor)) kut.ownerSaved(copy);
   db.save();
   res.json(adminApt(req.realtor, copy, req));
 });
@@ -789,6 +795,8 @@ app.delete('/api/admin/apartments/:id', requireAuth, (req, res) => {
   const i = D().apartments.findIndex(a => a.id === req.params.id && a.realtorId === req.realtor.id);
   if (i < 0) return res.status(404).json({ error: 'not found' });
   const [a] = D().apartments.splice(i, 1);
+  // Владелец удалил (продана) — убираем и у сотрудников Кут; менеджер удалил копию из базы — больше не добавляем
+  if (isOwnerRealtor(req.realtor)) kut.ownerDeleted(a); else kut.managerDeleted(req.realtor, a);
   db.save();
   (a.photos || []).forEach(removePhotoFiles);
   res.json({ ok: true });
@@ -919,13 +927,19 @@ app.post('/api/owner/realtors', requireAuth, ownerOnly, (req, res) => {
   D().realtors.push(r);
   D().users.push({ id: db.newId(), login, role: 'realtor', realtorId: r.id, ...auth.hashPassword(password), createdAt: new Date().toISOString() });
   // По умолчанию новый менеджер пустой; копии квартир владельца — только если отмечено при создании
-  const copied = b.copyApartments === true ? copyOwnerApartments(req.realtor, r).copied : 0;
+  // Сотрудник Кут — получает «Базу Кут» сразу; остальным — копии, только если отмечено
+  const copied = kut.isKut(r) ? kut.syncManager(r).added : b.copyApartments === true ? copyOwnerApartments(req.realtor, r).copied : 0;
   db.save();
   res.json({ realtor: realtorRow(r, req, {}), password, copied }); // пароль показывается один раз
 });
 
 // Одна и та же квартира: тот же тип, город, ЖК, комнаты, площадь и этаж (цена и фото могут отличаться)
 const aptSig = a => [typeOf(a), cityOf(a), String(a.title || '').trim().toLowerCase(), a.rooms || 0, Number(a.area) || 0, a.floorFrom || 0].join('|');
+
+// «База Кут»: у сотрудников Кут квартиры владельца обновляются сами (lib/kut-sync.js)
+const kut = require('./lib/kut-sync').mount({ D, db, companies, isOwnerRealtor, ownerRealtor, typeOf, isCashType, aptSig,
+  // Срок сдачи в ЖК форма берёт из карточки ЖК («2028» → «IV квартал 2028») — это не правка менеджера, не сравниваем
+  norm: (k, v) => (k === 'handover' ? '' : k === 'photos' ? cleanPhotos(v) || [] : v) });
 
 // Копии квартир в кабинет r. Не повторяются: уже скопированные (copiedFrom), такие же квартиры (aptSig)
 // и копии из прошлой версии (по названию, площади и главному фото). Не больше свободного места в лимите r.
@@ -942,7 +956,7 @@ function copyApartmentsTo(r, list, useLimit = true) {
     mineSig.add(aptSig(a)); // и в самом списке одинаковые не берём дважды
     src.push(a);
   }
-  const limit = useLimit ? Number(r.plan && r.plan.maxApartments) : 0;
+  const limit = useLimit && !kut.isKut(r) ? Number(r.plan && r.plan.maxApartments) : 0;
   const free = limit ? Math.max(0, limit - mine.length) : Infinity;
   const take = src.slice(0, free);
   for (const a of take) {
@@ -998,7 +1012,7 @@ app.put('/api/owner/realtors/:id', requireAuth, ownerOnly, (req, res) => {
   if ('note' in b) r.note = String(b.note || '').slice(0, 300);
   if ('partnerCta' in b) r.partnerCta = !!b.partnerCta;
   if ('kutAccess' in b) r.kutAccess = b.kutAccess === true;
-  if ('companyId' in b && companies.validId(b.companyId)) r.companyId = b.companyId;
+  if ('companyId' in b && companies.validId(b.companyId)) { r.companyId = b.companyId; kut.syncManager(r); } // стал сотрудником Кут — получает базу
   if ('aiAccess' in b) r.aiAccess = b.aiAccess === true;
   if ('slug' in b) {
     const slug = String(b.slug || '').trim().toLowerCase();
@@ -1154,6 +1168,29 @@ app.use((req, res) => res.status(404).send(pages.renderInvalid(D().product, base
       if (c.photos.length < before) console.log(`Фото ЖК — «${c.name}»: убрано одинаковых ${before - c.photos.length}, осталось ${c.photos.length}`);
     }
     db.save();
+  }
+  // «База Кут»: при каждом запуске сверяем квартиры сотрудников Кут с квартирами владельца (lib/kut-sync.js).
+  // В первый раз — копия базы перед этим (старые копии обновятся, недостающие добавятся).
+  {
+    if (!D().done.kutSync) {
+      const dir = path.join(db.DATA_DIR, 'backups');
+      fs.mkdirSync(dir, { recursive: true });
+      const copy = path.join(dir, `before-kut-sync-${new Date().toISOString().slice(0, 10)}.json`);
+      if (!fs.existsSync(copy)) fs.copyFileSync(path.join(db.DATA_DIR, 'db.json'), copy);
+      console.log('Копия базы перед «Базой Кут»: ' + copy);
+      // У менеджеров, заведённых до вопроса «Сотрудник Кут?», компании нет (по умолчанию считалась Кут).
+      // Есть копии квартир владельца — сотрудник Кут; нет ни одной (например, Алина из агентства) — «без компании»,
+      // чтобы база Кут не пришла тем, кто с Кут не работает. Владелец меняет это кнопкой «Компания» в «Менеджерах».
+      for (const r of D().realtors) {
+        if (isOwnerRealtor(r) || r.companyId !== undefined) continue;
+        r.companyId = D().apartments.some(x => x.realtorId === r.id && x.copiedFrom) ? 'kut' : companies.NONE;
+        console.log(`Компания менеджера ${r.slug}: ${r.companyId === 'kut' ? 'Кут' : 'без компании'}`);
+      }
+    }
+    const k = kut.syncAll();
+    D().done.kutSync = true;
+    db.save();
+    console.log(`База Кут: менеджеров ${k.managers}, добавлено ${k.added}, обновлено ${k.updated}, узнано старых копий ${k.linked}, оставлено у менеджеров ${k.kept}`);
   }
   // Один раз: срок сдачи, этажность и описание — из квартир в их ЖК. Перед этим — копия базы.
   if (!D().done.zkInfo) {

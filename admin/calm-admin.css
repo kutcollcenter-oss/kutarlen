@@ -243,3 +243,5 @@ select option { background: var(--s1); color: var(--ink); }
 body *:not(code):not(pre) { text-transform: none !important; }
 .auth .login .btn-primary { font: 600 15px var(--font); letter-spacing: 0; min-height: 48px; border-radius: var(--r-sm) !important; }
 .login .remember { font-weight: 400; font-size: 14.5px; line-height: 1.4; }
+/* Квартира из «Базы Кут» у менеджера — обновляется сама (04.12.2026) */
+.badge-base { color: var(--accent); background: var(--accent-l) !important; }
