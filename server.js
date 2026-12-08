@@ -440,6 +440,29 @@ app.get('/:slug/zhk/:key', (req, res) => {
   res.send(pages.renderComplex(ctxOf(r, req), name, list, { url: `/${r.slug}/zhk/${key}`, type: String(req.query.t || ''), about: (langOf(req) === 'ky' && zc.detailsKy) || zc.details || '' }));
 });
 
+// Лист для печати: планировки и цены квартир ЖК в файле Word (lib/print-sheet.js) — клиент скачивает со страницы ЖК
+app.get('/:slug/zhk/:key/sheet.docx', async (req, res) => {
+  const r = siteOf(req, res); if (!r) return;
+  const key = String(req.params.key).toLowerCase();
+  const raw = aptsOf(r.id).filter(isVisible).filter(a => zkPrep.zkSlug(a.title || a.address) === key);
+  if (!raw.length) return res.status(404).send('Квартиры не найдены');
+  const zc = complexes.get(complexes.keyOf(raw[0])) || {};
+  const zk = { ...zc, name: zc.name || raw[0].title || raw[0].address };
+  try {
+    const buf = await require('./lib/print-sheet').build({ zk, apts: raw, r, siteUrl: siteUrl(req, r), uploadDir: UPLOAD_DIR, kindOf: photoKind.kindOf });
+    const name = `${zk.name.replace(/[«»"\/:*?<>|]/g, '').trim()} — планировки и цены.docx`;
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'Content-Disposition': `attachment; filename="plans.docx"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(buf);
+  } catch (e) {
+    console.error('Лист для печати: ' + e.message);
+    res.status(500).send('Не получилось сделать файл');
+  }
+});
+
 app.get('/:slug/kvartira/:id', (req, res) => {
   const r = siteOf(req, res); if (!r) return;
   const a = findApt(r.id, req.params.id);

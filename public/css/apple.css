@@ -1211,6 +1211,9 @@ a.zk .zk-body { flex: 1; }
 .zkp-facts dt { color: var(--muted); }
 .zkp-facts dd { margin: 0; font-weight: 700; text-align: right; color: var(--ink); }
 .zkp-wa { width: 100%; justify-content: center; }
+.zkp-sheet { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; text-align: center; }
+.zkp-sheet:hover { background: var(--line); }
+.zkp-sheet svg { width: 18px; height: 18px; flex: none; }
 @media (min-width: 900px) {
   .zkp-top { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 24px; }
   .zkp-photo { aspect-ratio: auto; min-height: 100%; }
