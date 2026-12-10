@@ -245,3 +245,19 @@ body *:not(code):not(pre) { text-transform: none !important; }
 .login .remember { font-weight: 400; font-size: 14.5px; line-height: 1.4; }
 /* Квартира из «Базы Кут» у менеджера — обновляется сама (04.12.2026) */
 .badge-base { color: var(--accent); background: var(--accent-l) !important; }
+
+/* Вход на телефоне (просьба 10.12.2026): логин и пароль сразу наверху, без рекламного блока — только маленький логотип */
+@media (max-width: 899px) {
+  .auth { min-height: 100svh; align-content: start; }
+  .auth-cover { padding: 28px 22px 4px; border-right: 0; background: var(--bg); display: block; }
+  .auth-cover .auth-sky, .auth-kicker, .auth-cover h1, .auth-points { display: none; }
+  .auth-cover-in { animation: none; }
+  .auth-logo { width: 96px; height: auto; display: block; margin: 0 auto; }
+  .auth-side { justify-content: flex-start; padding: 16px 18px 32px; gap: 14px; }
+  .auth .login { padding: 22px 18px; animation: none; }
+  .auth .login h2 { text-align: center; margin-bottom: 18px; }
+  .auth .remember-hint { display: none; }
+  .auth-help { animation: none; padding: 16px; }
+  .auth-help-q { font-size: 15px; }
+  .auth-help, .auth-help * { font-family: var(--font) !important; letter-spacing: 0 !important; text-transform: none !important; }
+}
