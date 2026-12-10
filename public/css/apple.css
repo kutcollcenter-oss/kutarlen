@@ -1351,7 +1351,7 @@ body.over-hero .topbar .brand img, body:has(.hero-cover) .topbar .brand img { ba
    слева тёмная полупрозрачная карточка с заголовком, текстом и кнопкой. Телефон — как раньше.
    ===================================================================== */
 .news-cover-title { display: none; }
-@media (min-width: 640px) {
+@media all {
   .news-sec.news-cover { position: relative; background: linear-gradient(90deg, rgba(14, 11, 7, .88) 0%, rgba(14, 11, 7, .6) 50%, rgba(14, 11, 7, .25) 100%),
       var(--news-bg) center / cover no-repeat #14110d !important; padding-top: 72px !important; padding-bottom: 72px !important; }
   .news-cover .kicker { color: var(--gold-light) !important; }
@@ -1367,7 +1367,7 @@ body.over-hero .topbar .brand img, body:has(.hero-cover) .topbar .brand img { ba
 }
 @media (min-width: 900px) { .news-sec.news-cover { min-height: 560px; display: flex; align-items: center; } .news-sec.news-cover > .wrap { width: 100%; } }
 /* «Скоро» с фото: слои фона на каждую новость; несколько новостей — плавная смена каждые 4 секунды (app.js), стрелки ‹ › и точки */
-@media (min-width: 640px) {
+@media all {
   .news-sec.news-cover { background: #14110d !important; overflow: hidden; }
   .news-bgs { position: absolute; inset: 0; z-index: 0; }
   .news-bg { position: absolute; inset: 0; background-position: center; background-size: cover; background-repeat: no-repeat; opacity: 0; transition: opacity .9s ease; }
@@ -1380,13 +1380,12 @@ body.over-hero .topbar .brand img, body:has(.hero-cover) .topbar .brand img { ba
   .news-dots button { width: 10px; height: 10px; border-radius: 6px; border: 0; padding: 0; background: rgba(255, 255, 255, .35); cursor: pointer; transition: width .3s, background-color .3s; }
   .news-dots button.on { width: 28px; background: var(--gold-light); }
 }
-@media (max-width: 639px) { .news-bgs, .news-dots { display: none; } }
 @keyframes newsIn { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .news-bg { transition: none; } .news-cover .news-card.on { animation: none; } }
 .zkp-about { margin-top: 34px; } .zkp-about h2 { font-family: var(--sans) !important; font-weight: 700 !important; font-size: 24px !important; margin: 0 0 12px; } .zkp-about p { max-width: 760px; line-height: 1.6; }
 
 /* Стрелки ‹ › у новостей */
-@media (min-width: 640px) {
+@media all {
   .news-dots { align-items: center; }
   .news-dots .news-arr { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .3);
     color: #fff; font-size: 24px; line-height: 1; display: grid; place-items: center; padding: 0 0 3px; transition: background-color .2s; }
@@ -1548,3 +1547,11 @@ img.img-x { visibility: hidden; }
   .news-btn { min-height: 44px; height: 44px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 }
 @media (min-width: 900px) { .news-sec.news-cover { min-height: 440px !important; } }
+
+/* «Скоро» на телефоне: фото новости тоже на заднем фоне (просьба 10.12.2026), затемнение сверху вниз, карточка во всю ширину */
+@media (max-width: 639px) {
+  .news-bgs::after { background: linear-gradient(180deg, rgba(14, 11, 7, .55) 0%, rgba(14, 11, 7, .8) 100%) !important; }
+  .news-cover .news-card { max-width: none; }
+  .news-cover .news-cover-title { font-size: 22px; margin-bottom: 8px; }
+  .news-dots { margin-top: 12px; }
+}
