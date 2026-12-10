@@ -1534,3 +1534,17 @@ img.img-x { visibility: hidden; }
   .ftop .seg#fType button, .zkp-types button { white-space: normal; text-align: center; line-height: 1.2; padding: 8px 10px !important; }
   .zkp-types button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* Блок «Скоро» короче по вертикали (просьба 10.12.2026): меньше отступы, фото ниже, текст в 2 строки */
+@media (max-width: 899px) {
+  .news-sec { padding-top: 36px !important; padding-bottom: 36px !important; }
+  .news-sec .kicker { margin-bottom: 6px !important; }
+  .news-sec h2 { margin-bottom: 12px !important; }
+  .news-photo { aspect-ratio: 16 / 9 !important; }
+  .news-cap { bottom: 12px; font-size: 22px; }
+  .news-body { padding: 14px 18px 16px !important; }
+  .news-text { -webkit-line-clamp: 2 !important; }
+  .news-more { margin-bottom: 10px !important; }
+  .news-btn { min-height: 44px; height: 44px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+}
+@media (min-width: 900px) { .news-sec.news-cover { min-height: 440px !important; } }
