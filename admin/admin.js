@@ -1193,6 +1193,7 @@
           ${f('role', 'Кем работаете', 'text', 'Например: Менеджер строительной компании «Кут»')}
           ${me.kutSite ? `<div class="hint" style="margin:-4px 0 14px">Вы сотрудник «${esc(me.company.name)}». На вашем сайте сами показываются цифры компании (под баннером) и её сданные дома (в «Построенных объектах»). Это включает и выключает владелец.</div>` : ''}
         </div>
+        ${isOwner() ? '<div data-ptab="main" id="seoBox"></div>' : ''}
         <div class="card" data-ptab="texts"><h2 style="margin-top:0">Первый экран</h2>
           ${f('heroKicker', 'Надпись над заголовком')}
           ${f('tagline', 'Заголовок первого экрана')}
@@ -1268,6 +1269,7 @@
     document.querySelectorAll('.side-sub').forEach(a => { a.onclick = e => { e.preventDefault(); showTab(a.dataset.ptabLink); window.scrollTo(0, 0); }; });
     document.getElementById('ptabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { showTab(b.dataset.t); window.scrollTo(0, 0); } };
     showTab(profileTab);
+    if (isOwner()) drawSeo(document.getElementById('seoBox'));
     const form = document.getElementById('sf');
     const getReviews = reviewsEditor(s.reviews);
     const getNews = newsEditor(s.news);
@@ -1375,6 +1377,24 @@
       if (!confirm('Удалить этот номер из списка?')) return;
       try { await api('DELETE', `/api/admin/wa-leads/${tr.dataset.id}`); tr.remove(); toast('Номер удалён'); } catch (err) { toast(err.message); }
     }; });
+  }
+
+  // Поиск Google и Яндекс (SEO, 11.12.2026): владелец вписывает коды подтверждения из Search Console и Вебмастера —
+  // они встают мета-тегом на все страницы. Отдельно от формы профиля: своя кнопка «Сохранить».
+  async function drawSeo(box) {
+    if (!box) return;
+    let v; try { v = await api('GET', '/api/admin/seo'); } catch (e) { return; }
+    box.innerHTML = `<div class="card"><h2 style="margin-top:0">Поиск Google и Яндекс</h2>
+      <p class="hint" style="margin:-4px 0 12px">Чтобы видеть, по каким словам люди находят сайт, добавьте его в Google Search Console и Яндекс Вебмастер. Там выберите подтверждение «HTML-тег», скопируйте код и вставьте сюда — можно весь тег целиком. Карту сайта укажите так: <b>${esc(location.origin)}/sitemap.xml</b></p>
+      <div class="grid2">
+        <label class="f"><span>Код Google</span><input id="seoG" type="text" autocomplete="off" value="${esc(v.google || '')}" placeholder="google-site-verification"></label>
+        <label class="f"><span>Код Яндекса</span><input id="seoY" type="text" autocomplete="off" value="${esc(v.yandex || '')}" placeholder="yandex-verification"></label>
+      </div>
+      <button type="button" class="btn btn-primary" id="seoSave">Сохранить коды</button>
+    </div>`;
+    box.querySelector('#seoSave').onclick = async () => {
+      try { await api('PUT', '/api/admin/seo', { google: box.querySelector('#seoG').value, yandex: box.querySelector('#seoY').value }); toast('Сохранено — теперь нажмите «Подтвердить» в Google или Яндексе'); drawSeo(box); } catch (e) { if (e.message !== 'auth') toast(e.message); }
+    };
   }
 
   async function renderAnalytics() {

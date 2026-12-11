@@ -38,13 +38,14 @@ const app = express();
 app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
 
-// Переключатель языка: ссылка «?lang=ky» или «?lang=ru» запоминает выбор на год и открывает ту же страницу без параметра
+// Переключатель языка: ссылка «?lang=ky» или «?lang=ru» запоминает выбор на год и сразу показывает страницу на этом языке.
+// Без перенаправления (SEO, 11.12.2026): у Google нет cookie, и адрес «?lang=ky» — его способ увидеть кыргызскую версию.
 app.use((req, res, next) => {
   const l = req.method === 'GET' && req.query.lang;
   if (!LANGS.includes(l)) return next();
   res.setHeader('Set-Cookie', `lang=${l}; Path=/; Max-Age=31536000; SameSite=Lax${req.secure ? '; Secure' : ''}`);
-  const q = new URLSearchParams(req.query); q.delete('lang');
-  res.redirect(302, req.path + (q.toString() ? '?' + q : ''));
+  req.qLang = l;
+  next();
 });
 
 // Защитные заголовки для всех страниц
@@ -97,7 +98,7 @@ const isVisible = isListed; // статусов нет: на сайте все �
 const siteUrl = (req, r) => `${base(req)}/${r.slug}`;
 // partnerCta — показывать ли в подвале призыв «Хотите такой же сайт?» (по умолчанию да; выключает владелец)
 // Язык сайта клиента: выбор хранится в cookie lang (ru — по умолчанию, ky — кыргызский). Роботы поиска видят русский.
-const langOf = req => langOk(cookies(req).lang);
+const langOf = req => langOk(req.qLang || cookies(req).lang);
 // Тексты профиля на языке страницы: на кыргызской версии — кыргызские варианты (если менеджер их заполнил)
 const ctxOf = (r, req) => ({ s: localizeSettings(r.settings, langOf(req)), base: base(req), prefix: `/${r.slug}`, slug: r.slug, partnerCta: r.partnerCta !== false, lang: langOf(req), ai: aiChat.ready() && aiAllowed(r) && (aiChat.logging() ? 'log' : true), kut: kutCompany(r) });
 // У каждого фото — отметка zk: «фото ЖК» (для страницы и карточки ЖК) или только для квартиры (планировки и т.п.)
@@ -323,17 +324,31 @@ app.get('/sitemap.xml', (req, res) => {
   const b = base(req);
   const xmlEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const day = v => (v ? String(v).slice(0, 10) : '');
+  // Страницы ЖК — главные для поиска («ЖК Түндүк 1 квартиры»). У каждой страницы — русская и кыргызская версия (?lang=ky).
+  // Копии квартир и ЖК владельца на сайтах менеджеров в карту не идут: для поиска главная — страница владельца (11.12.2026).
   const urls = [{ loc: `${b}${PARTNER_PATH}`, pri: '0.6' }];
+  const own = ownerRealtor();
+  const ownZk = new Set(own ? aptsOf(own.id).filter(isVisible).map(a => a.title ? zkPrep.zkSlug(a.title) : '').filter(Boolean) : []);
   for (const r of D().realtors) {
     if (!statusOf(r).active) continue;
+    const isOwn = own && r.id === own.id;
     const list = aptsOf(r.id).filter(isVisible);
-    const last = list.map(a => day(a.createdAt)).sort().pop();
-    urls.push({ loc: `${b}/${r.slug}`, last, pri: '1.0' });
-    for (const a of list) urls.push({ loc: `${b}/${r.slug}/kvartira/${a.id}`, last: day(a.createdAt), pri: '0.8' });
+    const last = list.map(a => day(a.updatedAt || a.createdAt)).sort().pop();
+    urls.push({ loc: `${b}/${r.slug}`, last, pri: '1.0', alt: true });
+    const zk = new Map();
+    for (const a of list) {
+      const k = a.title ? zkPrep.zkSlug(a.title) : '';
+      if (k && (isOwn || !ownZk.has(k))) zk.set(k, [zk.get(k), day(a.updatedAt || a.createdAt)].filter(Boolean).sort().pop());
+      if (!isOwn && a.copiedFrom) continue;
+      urls.push({ loc: `${b}/${r.slug}/kvartira/${a.id}`, last: day(a.updatedAt || a.createdAt), pri: '0.7', alt: true });
+    }
+    for (const [k, l] of zk) urls.push({ loc: `${b}/${r.slug}/zhk/${k}`, last: l, pri: '0.9', alt: true });
   }
-  const body = urls.map(u => `<url><loc>${xmlEsc(u.loc)}</loc>${u.last ? `<lastmod>${u.last}</lastmod>` : ''}<priority>${u.pri}</priority></url>`).join('\n');
+  const alt = u => (u.alt ? `<xhtml:link rel="alternate" hreflang="ru" href="${xmlEsc(u.loc)}"/><xhtml:link rel="alternate" hreflang="ky" href="${xmlEsc(u.loc)}?lang=ky"/>` : '');
+  const body = urls.map(u => `<url><loc>${xmlEsc(u.loc)}</loc>${alt(u)}${u.last ? `<lastmod>${u.last}</lastmod>` : ''}<priority>${u.pri}</priority></url>`
+    + (u.alt ? `\n<url><loc>${xmlEsc(u.loc)}?lang=ky</loc>${alt(u)}${u.last ? `<lastmod>${u.last}</lastmod>` : ''}<priority>${(u.pri - 0.1).toFixed(1)}</priority></url>` : '')).join('\n');
   res.set('Cache-Control', 'public, max-age=3600').type('application/xml')
-    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`);
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`);
 });
 
 // Карта 2ГИС с меткой — встраивается в страницу квартиры (2gis.kg запрещает показывать себя внутри других сайтов)
@@ -468,7 +483,7 @@ app.get('/:slug/zhk/:key', (req, res) => {
   const list = raw.map(a => pub(r, a, req));
   const name = list[0].title || list[0].address;
   const zc = complexes.get(complexes.keyOf(raw[0])) || {};
-  res.send(pages.renderComplex(ctxOf(r, req), name, list, { url: `/${r.slug}/zhk/${key}`, type: String(req.query.t || ''), about: (langOf(req) === 'ky' && zc.detailsKy) || zc.details || '' }));
+  res.send(pages.renderComplex({ ...ctxOf(r, req), canonical: canonicalOf(r, req, 'zk', key) }, name, list, { url: `/${r.slug}/zhk/${key}`, type: String(req.query.t || ''), about: (langOf(req) === 'ky' && zc.detailsKy) || zc.details || '' }));
 });
 
 // Лист для печати: планировки и цены квартир ЖК в файле Word (lib/print-sheet.js) — клиент скачивает со страницы ЖК
@@ -494,11 +509,24 @@ app.get('/:slug/zhk/:key/sheet.docx', async (req, res) => {
   }
 });
 
+// Поиск (решение владельца 11.12.2026): одна и та же квартира или ЖК есть на сайтах многих менеджеров — главной для Google
+// считаем страницу владельца. Сайты менеджеров работают как раньше, просто в поиске показывается страница владельца.
+function canonicalOf(r, req, kind, x) {
+  const own = ownerRealtor();
+  if (!own || own.id === r.id || !statusOf(own).active) return undefined;
+  if (kind === 'apt') {
+    const src = x.copiedFrom && findApt(own.id, x.copiedFrom);
+    return src && isVisible(src) ? `${base(req)}/${own.slug}/kvartira/${src.id}` : undefined;
+  }
+  const has = aptsOf(own.id).filter(isVisible).some(a => zkPrep.zkSlug(a.title || a.address) === x);
+  return has ? `${base(req)}/${own.slug}/zhk/${x}` : undefined;
+}
+
 app.get('/:slug/kvartira/:id', (req, res) => {
   const r = siteOf(req, res); if (!r) return;
   const a = findApt(r.id, req.params.id);
   if (!a || !isVisible(a)) return res.status(404).send(pages.renderGone(ctxOf(r, req), similarTo(r, null, req)));
-  res.send(pages.renderApartment(ctxOf(r, req), pub(r, a, req), similarTo(r, a, req)));
+  res.send(pages.renderApartment({ ...ctxOf(r, req), canonical: canonicalOf(r, req, 'apt', a) }, pub(r, a, req), similarTo(r, a, req)));
 });
 
 // /имя/admin — вход в кабинет этого менеджера (логин подставляется сам)
@@ -1012,6 +1040,17 @@ const resale = require('./lib/kut-resale').mount({ D, db, newId: db.newId, compl
 const resaleView = () => { const c = resale.conf(); return { email: c.email || '', hasPassword: !!c.password, last: c.last || null,
   count: D().apartments.filter(a => a.kutBaseId).length }; };
 app.get('/api/admin/kut-resale', requireAuth, ownerOnly, (req, res) => res.json(resaleView()));
+// Коды подтверждения Google Search Console и Яндекс Вебмастера — только владелец; на всех страницах сайта мета-тегом
+const seoConf = () => (D().seo = D().seo || { google: '', yandex: '' });
+const seoCode = v => String(v || '').trim().replace(/^.*content=["']?([^"'>\s]+).*$/i, '$1').replace(/[^\w-]/g, '').slice(0, 100);
+pages.setSeo(() => D() && D().seo);
+app.get('/api/admin/seo', requireAuth, ownerOnly, (req, res) => res.json(seoConf()));
+app.put('/api/admin/seo', requireAuth, ownerOnly, (req, res) => {
+  const c = seoConf(), b = req.body || {};
+  if ('google' in b) c.google = seoCode(b.google);
+  if ('yandex' in b) c.yandex = seoCode(b.yandex);
+  db.save(); res.json(c);
+});
 // Почта и пароль базы — их вписывает владелец; пароль обратно в кабинет не отдаём (пустое поле — оставить прежний)
 app.put('/api/admin/kut-resale', requireAuth, ownerOnly, (req, res) => {
   const b = req.body || {}, c = resale.conf();
