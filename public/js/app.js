@@ -22,9 +22,9 @@
     ? `<img src="${esc(S.photo)}" alt="${esc(S.name)}" fetchpriority="high">`
     : `<div class="hero-initials">${esc(S.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2))}</div>`;
   // Нижний блок «Выберите квартиру — и напишите» заполняет сервер (одинаковый у всех менеджеров)
-  $('heroKicker').textContent = S.heroKicker || '';
-  $('heroKicker').hidden = !S.heroKicker;
-  $('heroPoints').innerHTML = lines(S.heroPoints).map(p => `<li>${esc(p)}</li>`).join('');
+  // Первый экран-баннер (topBanner в lib/pages.js): подзаголовка и пунктов нет
+  if ($('heroKicker')) { $('heroKicker').textContent = S.heroKicker || ''; $('heroKicker').hidden = !S.heroKicker; }
+  if ($('heroPoints')) $('heroPoints').innerHTML = lines(S.heroPoints).map(p => `<li>${esc(p)}</li>`).join('');
   if (S.officeAddress) {
     $('officeAddr').textContent = S.officeAddress;
     if (S.officeLink) $('office').href = S.officeLink; else $('officeLinkText').remove();
@@ -36,8 +36,9 @@
     '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     '<path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/>',
   ];
-  const stats = lines(S.stats).map(l => l.split('|').map(x => x.trim()));
-  $('stats').innerHTML = stats.map(([v, l], i) =>
+  // Полоса цифр менеджера («1 год», «7 отзывов»…) убрана с сайта (просьба 11.12.2026)
+  const stats = [];
+  if ($('stats')) $('stats').innerHTML = stats.map(([v, l], i) =>
     `<div class="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${STAT_ICONS[i % STAT_ICONS.length]}</svg><div><b>${esc(v)}</b><span>${esc(l || '')}</span></div></div>`).join('');
 
   // Нечего показать (нет офиса, Instagram и цифр) — блок «Где нас найти» убираем целиком
@@ -465,7 +466,39 @@
     box.classList.add('zk-view');
     // Каждый ЖК — карточкой ЖК, даже без фото дома (решение 27.11.2026, Ош Сити): вместо фото — заставка с названием.
     // Отдельными карточками — только то, что не относится к ЖК (участки, квартиры без названия ЖК).
-    box.innerHTML = groupObjs(list).map(g => (g[0].zk && g[0].type !== 'land' ? objCard(g) : g.map(card).join(''))).join('');
+    // Как у застройщика на elitka.kg: «Строящиеся объекты» и «Построенные объекты» (просьба 11.12.2026).
+    // Построен — срок сдачи «сдан» или все этапы сдачи уже прошли. Квартиры не из ЖК — в конце, «Другие предложения».
+    const now = new Date(), nowQ = now.getFullYear() * 10 + Math.floor(now.getMonth() / 3) + 1;
+    const isBuilt = g => g.every(a => /сдан|тапшырылган/i.test([a.zkTag, a.handover, ...(a.tags || [])].join(' '))
+      || ((a.stages || []).length && a.stages.every(x => x.y * 10 + (x.q || 4) < nowQ)));
+    // ЖК квартир «за наличные» — среди построенных, если ни у одной квартиры нет будущего года сдачи (Городок Алтай 2028 — строится)
+    const future = g => g.some(a => ([a.handover, a.zkTag, ...(a.tags || [])].join(' ').match(/20\d\d/g) || []).some(y => +y >= now.getFullYear()));
+    const built = g => isBuilt(g) || (g[0].type === 'cash' && !future(g));
+    const groups = groupObjs(list), objs = groups.filter(g => g[0].zk && g[0].type !== 'land'), rest = groups.filter(g => !objs.includes(g));
+    // Сданные дома компании (у менеджеров «Кут», сервер — kutBuilt): показываем в «Построенных» у квартир и у наличных,
+    // кроме тех, чей ЖК уже есть карточкой выше
+    const shown = new Set(objs.map(g => g[0].zk));
+    const kut = (st.type === 'installment' || st.type === 'cash') ? (D.kutBuilt || []).filter(o => !o.zk || !shown.has(o.zk)) : [];
+    const builtHtml = objs.filter(built).map(objCard).join('') + kut.map(kutCard).join('');
+    const head = t => `<h3 class="zk-group">${esc(t)}</h3>`;
+    const building = objs.filter(g => !built(g));
+    box.innerHTML = (building.length ? head(L('objBuilding')) + building.map(objCard).join('') : '')
+      + (builtHtml ? head(L('objBuilt')) + builtHtml : '')
+      + (rest.length ? (objs.length || kut.length ? head(L('objOther')) : '') + rest.map(g => g.map(card).join('')).join('') : '');
+  }
+  // Карточка сданного дома компании: фото (если есть у ЖК), «Сдан …», название, адрес, этажность и квартиры
+  function kutCard(o) {
+    const photo = o.photo ? `<div class="cp-track"><img src="${esc(o.photo)}" alt="" loading="lazy"></div>`
+      : `<div class="ph zk-ph"><b>${esc(o.name)}</b></div>`;
+    const facts = [o.floors && `${o.floors} ${L('kutFloors')}`, o.flats && L('kutFlats', { n: new Intl.NumberFormat('ru-RU').format(o.flats) })].filter(Boolean).join(' · ');
+    const inner = `<div class="card-photo zk-photo">${photo}<div class="tags"><span class="tag tag-done">✓ ${esc(o.when)}</span></div></div>
+        <div class="zk-body">
+          <h3 class="zk-name">${esc(o.name)}</h3>
+          ${o.address ? `<div class="zk-addr">${I.pin}<span>${esc(o.address)}</span></div>` : ''}
+          ${facts ? `<div class="zk-one">${esc(facts)}</div>` : ''}
+          ${o.zk ? `<div class="zk-price"><span>${esc(L('kutHaveFlats'))}</span></div>` : ''}
+        </div>`;
+    return o.zk ? `<a class="zk zk-built" href="${esc(o.zk)}">${inner}</a>` : `<article class="zk zk-built">${inner}</article>`;
   }
 
   // Подменить в сообщении строки «Взнос: …» и «В месяц: …» (их начала — в словаре: waDown, waMonthly)
@@ -668,4 +701,21 @@
   window.RS.reveal();
   window.RS.reveal($('cards'), '.card');
 
+})();
+
+// Цифры компании под первым экраном (lib/pages.js kutStats): когда полоса видна — числа «бегут» от нуля до значения
+(function () {
+  const nums = [...document.querySelectorAll('.kstat b[data-n]')];
+  if (!nums.length) return;
+  const nf = new Intl.NumberFormat('ru-RU');
+  const run = b => {
+    const n = +b.dataset.n, suf = b.dataset.suf || '', t0 = performance.now(), dur = 1400;
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); b.textContent = nf.format(Math.round(n * e)) + suf; if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  nums.forEach(b => { b.textContent = '0' + (b.dataset.suf || ''); });
+  const box = document.querySelector('.kstats');
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { box.classList.add('in'); nums.forEach((b, i) => setTimeout(() => run(b), i * 120)); io.disconnect(); } }, { threshold: .3 });
+  io.observe(box);
 })();

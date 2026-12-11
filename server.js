@@ -84,7 +84,9 @@ const isOwnerRealtor = r => D().users.some(u => u.role === 'owner' && u.realtorI
 // Блок «Достижения компании» (объекты «Кут»): владелец даёт доступ, менеджер сам включает у себя в профиле
 const kutAllowed = r => !!r && r.kutAccess === true;
 // Компания менеджера (lib/companies.js): её дома — в блоке «Достижения компании», её история — у ИИ-помощника
-const kutCompany = r => (kutAllowed(r) && r.settings.kutShow === 'on' && companies.companyOf(r)) || false;
+// Один переключатель у владельца — «Сотрудник «Кут»» (r.companyId, решение 11.12.2026): цифры компании под баннером
+// и сданные дома в «Построенных объектах» на сайте появляются сами, без отдельного доступа и галочки у менеджера
+const kutCompany = r => companies.companyOf(r) || false;
 // ИИ-помощник на сайте — только у тех, кому владелец включил его кнопкой в «Менеджерах» (и у него самого тоже)
 const aiAllowed = r => !!r && r.aiAccess === true;
 const statusOf = r => (isOwnerRealtor(r) ? { active: true, code: 'unlimited', label: 'Владелец — без ограничений' } : tenants.status(r));
@@ -425,7 +427,19 @@ app.get('/:slug', (req, res, next) => {
   if (req.params.slug.includes('.')) return next(); // файлы (favicon.ico и т.п.) — дальше, к статике
   const r = siteOf(req, res); if (!r) return;
   const list = aptsOf(r.id).filter(isVisible).map(a => pub(r, a, req));
-  res.send(pages.renderIndex(ctxOf(r, req), list));
+  const ctx = ctxOf(r, req);
+  // «Построенные объекты» на главной (просьба 11.12.2026): сданные дома компании, фото — из записи ЖК с тем же названием,
+  // ссылка — на страницу ЖК, если у менеджера там есть квартиры
+  if (ctx.kut) {
+    const mine = new Set(aptsOf(r.id).filter(isVisible).map(a => zkPrep.zkKey(a.title)));
+    ctx.kutBuilt = ctx.kut.objects.filter(o => o.done).map(o => {
+      const key = zkPrep.zkKey(o.name), c = complexes.get(key);
+      const ph = ((c && c.photos) || []).find(p => PHOTO_RE.test(p));
+      return { name: o.name, address: o.address, when: o.when, flats: o.flats || 0, floors: o.floors || '',
+        photo: ph ? photoUrls(ph).thumb : '', zk: mine.has(key) ? `/${r.slug}/zhk/${zkPrep.zkSlug(o.name)}` : '' };
+    });
+  }
+  res.send(pages.renderIndex(ctx, list));
 });
 
 // Страница ЖК: все квартиры менеджера в этом ЖК (адрес — название ЖК латиницей, см. lib/zk-prep.js)
@@ -564,7 +578,7 @@ app.get('/api/admin/me', requireAuth, (req, res) => {
     role: req.user.role,
     defaultPassword: !!req.user.defaultPassword,
     short: !!req.sessShort, idleMin: IDLE_MIN,
-    kutSite: kutAllowed(r) && !!companies.companyOf(r), // владелец дал доступ к блоку «Достижения компании»
+    kutSite: !!companies.companyOf(r), // сотрудник компании — на сайте её цифры и сданные дома
     company: (c => (c ? { name: c.name, sample: c.objects.slice(0, 6).map(o => o.name), total: c.objects.length, done: companies.stats(c).done.length, flatsDone: companies.stats(c).flatsDone } : null))(companies.companyOf(r)),
     realtor: {
       id: r.id, slug: r.slug, url: siteUrl(req, r), name: r.settings.name,

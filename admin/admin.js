@@ -1153,27 +1153,12 @@
           </div>
           ${f('name', 'Имя')}
           ${f('role', 'Кем работаете', 'text', 'Например: Менеджер строительной компании «Кут»')}
-          ${me.kutSite ? `<label class="f" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" name="kutShow" ${s.kutShow === 'on' ? 'checked' : ''} style="width:auto;margin-top:3px"> <span style="margin:0">Показывать на сайте блок «Достижения компании» — сданные и строящиеся дома «${esc(me.company.name)}» (после «Обо мне»)</span></label>
-          <details class="hint kut-help" style="margin:-6px 0 14px 30px"><summary style="cursor:pointer;color:var(--accent,#a8834a);font-weight:600">Подробнее — что появится на сайте</summary>
-            <div style="margin-top:8px;line-height:1.5">
-              На главной вашего сайта, сразу после «Обо мне», появится блок о строительной компании «${esc(me.company.name)}»:
-              <ul style="margin:6px 0 6px 18px;padding:0">
-                <li><b>Цифры:</b> всего объектов — ${me.company.total}, сданных жилых комплексов — ${me.company.done}, квартир уже передано владельцам — ${fmt(me.company.flatsDone)}.</li>
-                <li><b>Карточки домов:</b> ${esc(me.company.sample.join(', '))} и другие — сдан или когда сдача, адрес, этажи, блоки, квартиры.</li>
-                <li>В каждой карточке кнопка «Подробнее»: отделка, фасад, конструкция, коммуникации и что рядом (школы, садики, рынки).</li>
-                <li>Сначала видно 6 домов (на телефоне 3), остальные — по кнопке «Показать все объекты».</li>
-              </ul>
-              Зачем: клиенту спокойнее покупать, когда он видит, сколько домов компания уже сдала. Цены отдела продаж и внутренние данные в блоке не показываются.
-              Выключить можно в любой момент — снимите галочку и нажмите «Сохранить».
-              ${s.kutShow === 'on' ? `<div style="margin-top:6px"><a href="${esc(me.realtor.url)}#company" target="_blank" rel="noopener">Посмотреть на моём сайте ↗</a></div>` : ''}
-            </div>
-          </details>` : ''}
+          ${me.kutSite ? `<div class="hint" style="margin:-4px 0 14px">Вы сотрудник «${esc(me.company.name)}». На вашем сайте сами показываются цифры компании (под баннером) и её сданные дома (в «Построенных объектах»). Это включает и выключает владелец.</div>` : ''}
         </div>
-        <div class="card" data-ptab="texts"><h2 style="margin-top:0">Первый экран и цифры</h2>
+        <div class="card" data-ptab="texts"><h2 style="margin-top:0">Первый экран</h2>
           ${f('heroKicker', 'Надпись над заголовком')}
           ${f('tagline', 'Заголовок первого экрана')}
           ${t('heroPoints', 'Пункты под кнопками', 'Каждый пункт с новой строки, лучше 2–3 коротких')}
-          ${t('stats', 'Цифры доверия', 'Каждая строка: значение | подпись. Например: 3 года | в недвижимости')}
         </div>
         <div class="card" data-ptab="main"><h2 style="margin-top:0">Компания и логотип</h2>
           ${f('company', 'Компания', 'text', 'Например: Строительная компания «Кут». Можно оставить пустым.')}
@@ -1196,7 +1181,7 @@
         <div class="card" data-ptab="ky"><h2 style="margin-top:0">Кыргызская версия сайта</h2>
           <div class="hint" style="margin:-4px 0 12px">Эти тексты видят клиенты, которые нажали на сайте «Кыр». Пустое поле — покажется русский текст. Серым в поле подсказан ваш русский вариант.</div>
           ${[['heroKicker', 'Надпись над заголовком'], ['tagline', 'Заголовок первого экрана'], ['role', 'Кем работаете'], ['heroPoints', 'Пункты под кнопками', 1],
-            ['stats', 'Цифры доверия', 1], ['steps', 'Как работает рассрочка — шаги', 1], ['documents', 'Какие документы нужны', 1],
+            ['steps', 'Как работает рассрочка — шаги', 1], ['documents', 'Какие документы нужны', 1],
             ['faq', 'Вопросы и ответы', 1]]
             .map(([k, label, area]) => `<label class="f"><span>${label} — по-кыргызски</span>${area
               ? `<textarea name="${k}Ky" rows="5" placeholder="${esc(s[k])}">${esc(s[k + 'Ky'])}</textarea>`
@@ -1252,7 +1237,6 @@
       e.preventDefault();
       // Поля карточек отзывов и новостей без name — в форму не попадают; они собираются из карточек
       const data = Object.fromEntries(new FormData(form));
-      if (form.kutShow) data.kutShow = form.kutShow.checked ? 'on' : ''; // снятая галочка тоже сохраняется
       data.reviews = getReviews();
       data.news = getNews();
       settings = await api('PUT', '/api/admin/settings', data);
@@ -1774,7 +1758,7 @@
           <label class="f"><span>Адрес сайта</span><div class="slug-in"><span>${esc(location.host)}/</span><input name="slug" autocapitalize="none" spellcheck="false" placeholder="из имени, например aydana"></div></label>
           <label class="f"><span>WhatsApp менеджера</span><input name="whatsapp" type="tel" placeholder="+996 …"></label>
           <label class="f"><span>Сотрудник Кут?</span><select name="companyId">${(cos || []).map(c => `<option value="${esc(c.id)}">Да — сотрудник СК «${esc(c.name)}»</option>`).join('')}<option value="none">Нет — агентство, другой застройщик или другая страна</option></select>
-            <div class="hint">Сотруднику Кут сразу придут все ваши квартиры («База Кут»): что вы добавите, измените или удалите — у него обновится само, лимита квартир нет, ИИ на сайте рассказывает о Кут. Агентству — пустой сайт для своих квартир, ИИ о Кут молчит</div></label>
+            <div class="hint">Сотруднику Кут сразу придут все ваши квартиры («База Кут»): что вы добавите, измените или удалите — у него обновится само, лимита квартир нет, на сайте — цифры «Кут» под баннером и сданные дома компании, ИИ рассказывает о Кут. Потом это меняется одной кнопкой «Сотрудник «Кут»» в списке менеджеров. Агентству — пустой сайт для своих квартир, ИИ о Кут молчит</div></label>
           <div class="grid2">
             <label class="f"><span>Оплачено до</span><input name="paidUntil" type="date" value="${inMonth}"></label>
             <label class="f"><span>Лимит квартир</span><input name="maxApartments" inputmode="numeric" value="${esc(product.includedApartments || 20)}"></label>
@@ -1809,8 +1793,7 @@
             ${x.role === 'owner' || !myInstallment ? '' : '<button class="btn" data-act="copy">Копировать мои квартиры ему</button>'}
             ${x.role === 'owner' || !x.apartments ? '' : '<button class="btn" data-act="take">Копировать его квартиры мне</button>'}
             <button class="btn${x.partnerCta ? ' btn-on' : ''}" data-act="cta" title="Блок внизу сайта менеджера, ведёт на kvartiry.asia">«Хотите такой же сайт?»: ${x.partnerCta ? 'показан ✓' : 'скрыт'}</button>
-            <button class="btn" data-act="company" title="Застройщик менеджера: его дома в блоке «Достижения компании» и его история у ИИ-помощника">Компания: ${esc(coName(x.companyId))}</button>
-            <button class="btn${x.kutAccess ? ' btn-on' : ''}" data-act="kut" title="Доступ к блоку «Достижения компании» (дома его компании). Менеджер сам включает его у себя в профиле">Достижения компании: ${x.kutAccess ? 'доступ есть ✓' : 'нет доступа'}</button>
+            ${x.role === 'owner' ? '' : `<button class="btn${x.companyId === 'kut' ? ' btn-on' : ''}" data-act="company" title="Сотрудник «Кут»: база ваших квартир, цифры компании и сданные дома на его сайте, ИИ рассказывает о Кут">Сотрудник «Кут»: ${x.companyId === 'kut' ? 'да ✓' : 'нет'}</button>`}
             <button class="btn${x.aiAccess ? ' btn-on' : ''}" data-act="ai" title="ИИ-помощник «Спросить» на сайте этого менеджера">ИИ-помощник: ${x.aiAccess ? 'включён ✓' : 'выключен'}</button>
             <button class="btn" data-act="stats">Аналитика</button>
             ${x.role === 'owner' ? '' : x.blocked
@@ -2030,11 +2013,15 @@
           case 'm1': await put({ paidUntil: addMonths(x.plan.paidUntil, 1) }); toast('Продлено на месяц'); break;
           case 'cta': await put({ partnerCta: !x.partnerCta }); toast(x.partnerCta ? 'Призыв скрыт с сайта' : 'Призыв показан на сайте'); break;
           case 'ai': await put({ aiAccess: !x.aiAccess }); toast(x.aiAccess ? 'ИИ-помощник выключен на сайте' : 'ИИ-помощник включён на сайте'); break;
-          case 'kut': await put({ kutAccess: !x.kutAccess }); toast(x.kutAccess ? 'Доступ к «Достижениям компании» закрыт — блок скрыт с сайта' : 'Доступ дан — менеджер включит блок у себя в профиле'); break;
           case 'company': {
-            const k = await actionSheet(`Компания «${x.name}»`, [...cos.map(c => ({ key: c.id, label: `«${c.name}»${c.id === x.companyId ? ' ✓' : ''}` })), { key: 'none', label: `Без компании${x.companyId === 'none' ? ' ✓' : ''}` }]);
-            if (!k || k === x.companyId) return;
-            await put({ companyId: k }); toast(k === 'none' ? 'Компания убрана: блока нет, ИИ не рассказывает о застройщике' : `Компания: «${coName(k)}» — её дома и история у этого менеджера`); break;
+            // Один переключатель «Сотрудник «Кут»: да / нет» (решение 11.12.2026) — сайт менеджера меняется сразу
+            const toKut = x.companyId !== 'kut';
+            const ok = await confirmBox(toKut ? `«${x.name}» — сотрудник «Кут»?` : `«${x.name}» больше не сотрудник «Кут»?`,
+              toKut ? 'Ему сразу придут все ваши квартиры («База Кут»), лимита квартир не будет. На его сайте появятся цифры компании под баннером и сданные дома «Кут», ИИ будет рассказывать о Кут.'
+                : 'С его сайта сразу уберутся цифры «Кут» и сданные дома компании, ИИ перестанет рассказывать о Кут, новые квартиры из вашей базы приходить не будут. Уже полученные квартиры останутся у него — удалите их сами, если нужно.',
+              toKut ? 'Да, сотрудник' : 'Да, не сотрудник');
+            if (!ok) return;
+            await put({ companyId: toKut ? 'kut' : 'none' }); toast(toKut ? 'Теперь сотрудник «Кут» — сайт обновлён' : 'Больше не сотрудник «Кут» — сайт обновлён'); break;
           }
           case 'm3': await put({ paidUntil: addMonths(x.plan.paidUntil, 3) }); toast('Продлено на 3 месяца'); break;
           case 'gift': {
