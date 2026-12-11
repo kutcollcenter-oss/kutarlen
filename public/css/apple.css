@@ -1687,3 +1687,6 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 /* Значок адреса в цвете логотипа (просьба 11.12.2026): жёлтая метка без чёрного контура, белая точка */
 .zk-addr svg, .zkp-addr svg, .cards .card-addr svg, .apt-page .addr svg { color: #FFD600 !important; fill: #FFD600 !important; stroke: #F2C200 !important; stroke-width: 1.5 !important; }
 .zk-addr svg circle, .zkp-addr svg circle, .cards .card-addr svg circle, .apt-page .addr svg circle { fill: #fff !important; }
+/* Карточка без фото: кнопка «Подробнее» сразу под текстом, карточка не тянется на высоту соседней с фото (просьба 11.12.2026) */
+.zk-apt.no-ph { align-self: start; }
+.zk-apt.no-ph .zk-apt-btn { margin-top: 12px; }
