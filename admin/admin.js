@@ -1832,6 +1832,8 @@
             ${x.role === 'owner' || !x.apartments ? '' : '<button class="btn" data-act="take">Копировать его квартиры мне</button>'}
             <button class="btn${x.partnerCta ? ' btn-on' : ''}" data-act="cta" title="Блок внизу сайта менеджера, ведёт на kvartiry.asia">«Хотите такой же сайт?»: ${x.partnerCta ? 'показан ✓' : 'скрыт'}</button>
             ${x.role === 'owner' ? '' : `<button class="btn${x.companyId === 'kut' ? ' btn-on' : ''}" data-act="company" title="Сотрудник «Кут»: база ваших квартир, цифры компании и сданные дома на его сайте, ИИ рассказывает о Кут">Сотрудник «Кут»: ${x.companyId === 'kut' ? 'да ✓' : 'нет'}</button>`}
+            ${x.role === 'owner' || x.companyId !== 'kut' ? '' : `<button class="btn${x.baseInst ? ' btn-on' : ''}" data-act="baseInst" title="Ваши квартиры в рассрочку и коммерция приходят ему сами и обновляются">Моя рассрочка: ${x.baseInst ? 'даю ✓' : 'нет'}</button>
+            <button class="btn${x.baseCash ? ' btn-on' : ''}" data-act="baseCash" title="Ваши квартиры за наличные (и вторички из базы Кут) приходят ему сами и обновляются">Мои наличные: ${x.baseCash ? 'даю ✓' : 'нет'}</button>`}
             <button class="btn${x.aiAccess ? ' btn-on' : ''}" data-act="ai" title="ИИ-помощник «Спросить» на сайте этого менеджера">ИИ-помощник: ${x.aiAccess ? 'включён ✓' : 'выключен'}</button>
             <button class="btn" data-act="stats">Аналитика</button>
             ${x.role === 'owner' ? '' : x.blocked
@@ -2050,6 +2052,14 @@
         switch (act.dataset.act) {
           case 'm1': await put({ paidUntil: addMonths(x.plan.paidUntil, 1) }); toast('Продлено на месяц'); break;
           case 'cta': await put({ partnerCta: !x.partnerCta }); toast(x.partnerCta ? 'Призыв скрыт с сайта' : 'Призыв показан на сайте'); break;
+          case 'baseInst': case 'baseCash': {
+            // Свои квартиры владелец даёт сотруднику Кут отдельно: рассрочку и наличные (решение 11.12.2026)
+            const k = act.dataset.act, on = !x[k], what = k === 'baseInst' ? 'квартиры в рассрочку и коммерцию' : 'квартиры за наличные (и вторички из базы Кут)';
+            if (!(await confirmBox(on ? `Дать «${x.name}» ваши ${what}?` : `Забрать у «${x.name}» ваши ${what}?`,
+              on ? 'Они сразу появятся у него на сайте и дальше будут обновляться сами: что вы добавите, измените или удалите — у него тоже.' : 'С его сайта сразу уберутся ваши квартиры этого вида, которые он не менял. Квартиры, которые он изменил сам, останутся у него.',
+              on ? 'Дать' : 'Забрать'))) return;
+            await put({ [k]: on }); toast(on ? 'Готово — квартиры у него на сайте' : 'Готово — квартиры убраны с его сайта'); break;
+          }
           case 'ai': await put({ aiAccess: !x.aiAccess }); toast(x.aiAccess ? 'ИИ-помощник выключен на сайте' : 'ИИ-помощник включён на сайте'); break;
           case 'company': {
             // Один переключатель «Сотрудник «Кут»: да / нет» (решение 11.12.2026) — сайт менеджера меняется сразу

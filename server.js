@@ -951,7 +951,7 @@ function realtorRow(r, req, stats) {
     id: r.id, name: r.settings.name, slug: r.slug, url: siteUrl(req, r), login: u ? u.login : '',
     role: u ? u.role : '', status: statusOf(r), plan: r.plan, blocked: !!r.blocked, note: r.note || '',
     createdAt: r.createdAt, apartments: aptsOf(r.id).length, visitors30: st.visitors, wa30: st.wa, lastActivity: st.last,
-    partnerCta: r.partnerCta !== false, aiAccess: aiAllowed(r), kutAccess: kutAllowed(r),
+    partnerCta: r.partnerCta !== false, aiAccess: aiAllowed(r), kutAccess: kutAllowed(r), baseInst: r.baseInst !== false, baseCash: r.baseCash === true,
     companyId: r.companyId || 'kut',
   };
 }
@@ -1002,7 +1002,8 @@ const kut = require('./lib/kut-sync').mount({ D, db, companies, isOwnerRealtor, 
   norm: (k, v) => (k === 'handover' ? '' : k === 'photos' ? cleanPhotos(v) || [] : v) });
 
 // Вторички из базы «Кут» (lib/kut-resale.js): каждый день в 12:00 — в квартиры «в наличии» владельца
-const resale = require('./lib/kut-resale').mount({ D, db, newId: db.newId, complexes, zkKey: zkPrep.zkKey, ownerRealtor });
+const resale = require('./lib/kut-resale').mount({ D, db, newId: db.newId, complexes, zkKey: zkPrep.zkKey, ownerRealtor,
+  onSaved: a => kut.ownerSaved(a), onDeleted: a => kut.ownerDeleted(a) });
 const resaleView = () => { const c = resale.conf(); return { email: c.email || '', hasPassword: !!c.password, last: c.last || null,
   count: D().apartments.filter(a => a.kutBaseId).length }; };
 app.get('/api/admin/kut-resale', requireAuth, ownerOnly, (req, res) => res.json(resaleView()));
@@ -1089,6 +1090,12 @@ app.put('/api/owner/realtors/:id', requireAuth, ownerOnly, (req, res) => {
   if ('kutAccess' in b) r.kutAccess = b.kutAccess === true;
   if ('companyId' in b && companies.validId(b.companyId)) { r.companyId = b.companyId; kut.syncManager(r); } // стал сотрудником Кут — получает базу
   if ('aiAccess' in b) r.aiAccess = b.aiAccess === true;
+  // Какие квартиры владельца получает сотрудник Кут: рассрочку и/или наличные — только владелец (этот маршрут ownerOnly)
+  if ('baseInst' in b || 'baseCash' in b) {
+    if ('baseInst' in b) r.baseInst = b.baseInst !== false;
+    if ('baseCash' in b) r.baseCash = b.baseCash === true;
+    kut.syncManager(r);
+  }
   if ('slug' in b) {
     const slug = String(b.slug || '').trim().toLowerCase();
     if (slug !== r.slug) {
