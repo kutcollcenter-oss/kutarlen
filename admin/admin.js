@@ -233,7 +233,7 @@
       e.preventDefault();
       const btn = e.target.querySelector('button');
       if (btn.disabled) return;
-      btn.disabled = true; btn.textContent = 'Входим…'; showErr('le', '');
+      btn.disabled = true; btn.classList.add('is-busy'); btn.innerHTML = '<span class="busy-dot"></span><span class="busy-dot"></span><span class="busy-dot"></span><span>Входим</span>'; showErr('le', '');
       const slow = setTimeout(() => showErr('le', 'Интернет медленный — ждём ответа сервера…'), 6000);
       try {
         await Promise.race([
@@ -245,7 +245,7 @@
       } catch (err) {
         clearTimeout(slow);
         showErr('le', err.message === 'Failed to fetch' || err.name === 'TypeError' ? 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' : err.message);
-        btn.disabled = false; btn.textContent = 'Войти';
+        btn.disabled = false; btn.classList.remove('is-busy'); btn.textContent = 'Войти';
       }
     };
   }
