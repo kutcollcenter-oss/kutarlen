@@ -224,8 +224,7 @@
         <div class="auth-help-btns">
           <a class="auth-wa" href="${esc(waTo(p.whatsapp, 'Здравствуйте! Хочу открыть себе кабинет менеджера.'))}" target="_blank" rel="noopener">${WA_SVG}Открыть кабинет</a>
           <a class="auth-wa ghost" href="${esc(waTo(p.whatsapp, 'Здравствуйте! Нужна техподдержка по кабинету менеджера.'))}" target="_blank" rel="noopener">Техподдержка</a>
-        </div>
-        <a class="auth-phone" href="${esc(waTo(p.whatsapp, 'Здравствуйте!'))}" target="_blank" rel="noopener">WhatsApp ${esc(fmtPhone(p.whatsapp))}</a>`;
+        </div>`; // строку с тем же номером убрали — кнопки и так ведут в этот WhatsApp (просьба 11.12.2026)
     }).catch(() => {});
     loginNote = '';
     // Пока сервер отвечает, кнопка показывает «Входим…» (после неверного пароля сервер нарочно ждёт до 5 секунд).
