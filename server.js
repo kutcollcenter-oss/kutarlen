@@ -461,6 +461,8 @@ app.get('/:slug', (req, res, next) => {
 app.get('/:slug/zhk/:key', (req, res) => {
   const r = siteOf(req, res); if (!r) return;
   const key = String(req.params.key).toLowerCase();
+  // Старый адрес «ЖК Алтай» — теперь это «Городок Алтай» (11.12.2026): ссылки из поиска и WhatsApp ведут туда
+  if (key === 'altay') return res.redirect(301, '/' + r.slug + '/zhk/' + zkPrep.zkSlug('Городок Алтай') + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
   const raw = aptsOf(r.id).filter(isVisible).filter(a => zkPrep.zkSlug(a.title || a.address) === key);
   if (!raw.length) return res.status(404).send(pages.renderGone(ctxOf(r, req), similarTo(r, null, req)));
   const list = raw.map(a => pub(r, a, req));
@@ -1282,6 +1284,25 @@ app.use((req, res) => res.status(404).send(pages.renderInvalid(D().product, base
   if (!D().done.baseFlags) {
     for (const r of D().realtors) if (!isOwnerRealtor(r) && r.baseInst === undefined) r.baseInst = kut.isKut(r);
     D().done.baseFlags = true; db.save();
+  }
+  // Один раз (11.12.2026): «ЖК Алтай» и «Городок Алтай» — один и тот же ЖК (сказал владелец). Все квартиры «ЖК Алтай»
+  // (свои, копии у менеджеров, вторички из базы) — в «Городок Алтай»; фото «ЖК Алтай» — туда же; пустую запись убираем.
+  if (!D().done.altayMerge) {
+    const from = 'алтай', to = zkPrep.zkKey('Городок Алтай');
+    const target = complexes.get(to);
+    if (target) {
+      let n = 0;
+      for (const a of D().apartments) if (zkPrep.zkKey(a.title) === from) { a.title = target.name; complexes.apply(a, { create: false }); n++; }
+      const old = complexes.get(from);
+      if (old) {
+        const have = new Set((target.photos || []).map(x => JSON.stringify(x)));
+        const extra = (old.photos || []).filter(x => !have.has(JSON.stringify(x)));
+        if (extra.length) complexes.update(to, { photos: [...(target.photos || []), ...extra] });
+        complexes.remove(from);
+      }
+      console.log('ЖК Алтай → Городок Алтай: квартир перенесено', n);
+    }
+    D().done.altayMerge = true; db.save();
   }
   // Сданные дома «Кут» (lib/kut-objects.js) — записями ЖК, чтобы владелец добавил им фото в кабинете
   // (раздел «Сданные», решение 11.12.2026). Каждый — один раз: удалённый владельцем ЖК не появится снова.
