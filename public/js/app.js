@@ -176,7 +176,7 @@
     };
     Object.assign(st, {
       down: null, monthly: null, // null — не задано («любой»)
-      area: [B.area.min, B.area.max], rooms: new Set(),
+      area: [B.area.min, B.area.max], rooms: new Set(), repair: '',
     });
   }
 
@@ -228,7 +228,7 @@
     setupRange(fMonthly, B.monthly, st.monthly ?? B.monthly.max);
     setupRange(aLo, B.area, st.area[0]); setupRange(aHi, B.area, st.area[1]);
     $('fType').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === st.type));
-    markRooms();
+    markRooms(); markRepair();
     // Коммерция считается как рассрочка: те же ползунки взноса и платежа, только без комнат
     const isNew = !cashLike(st.type);
     $('fDownWrap').hidden = !isNew;
@@ -240,6 +240,20 @@
     drawQuick();
   }
 
+  // Ремонт (просьба 11.12.2026): «С ремонтом» / «Без ремонта» по строке «Ремонт» из базы Кут и отметкам квартиры.
+  // ПСО и черновая — без ремонта. Кнопки видны, только если в разделе есть квартиры и с ремонтом, и без.
+  const repairKey = a => {
+    const t = [a.finish, ...(a.tags || [])].join(' ').toLowerCase();
+    if (/без\s*ремонт|оңдоосуз|псо|черн|коробк/.test(t)) return 'no';
+    if (/ремонт|оңдолгон|евро/.test(t)) return 'yes';
+    return '';
+  };
+  const repairOk = a => !st.repair || repairKey(a) === st.repair;
+  function markRepair() {
+    $('fRepair').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (st.repair || '')));
+    const keys = new Set(ofType().map(repairKey));
+    $('fRepairWrap').hidden = !(keys.has('yes') && keys.has('no'));
+  }
   function markRooms() {
     $('fRooms').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === '' ? !st.rooms.size : st.rooms.has(b.dataset.v)));
   }
@@ -317,6 +331,10 @@
     fitArea();
     update();
   });
+  $('fRepair').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    st.repair = b.dataset.v; markRepair(); update();
+  });
   $('fReset').addEventListener('click', () => { reset(); syncInputs(); update(); });
   // «Точная сумма и площадь» — раскрыть/спрятать ползунки
   $('fMore').addEventListener('click', () => {
@@ -348,6 +366,7 @@
   function match(a) {
     if (a.area < st.area[0] || a.area > st.area[1]) return false;
     if (!roomsOk(a)) return false;
+    if (!repairOk(a)) return false;
     return true;
   }
 
@@ -479,8 +498,9 @@
     // Сданные дома компании (у менеджеров «Кут», сервер — kutBuilt): показываем в «Построенных» у квартир и у наличных,
     // кроме тех, чей ЖК уже есть карточкой выше
     const shown = new Set(objs.map(g => g[0].zk));
-    const kut = (st.type === 'installment' || st.type === 'cash') ? (D.kutBuilt || []).filter(o => !o.zk || !shown.has(o.zk)) : [];
-    const builtHtml = objs.filter(built).map(objCard).join('') + kut.map(kutCard).join('');
+    // Только сданные дома, где есть квартиры в продаже (просьба 11.12.2026); первыми — ЖК, где вариантов больше
+    const kut = (st.type === 'installment' || st.type === 'cash') ? (D.kutBuilt || []).filter(o => o.zk && !shown.has(o.zk)) : [];
+    const builtHtml = objs.filter(built).sort((a, b) => b.length - a.length).map(objCard).join('') + kut.map(kutCard).join('');
     const head = t => `<h3 class="zk-group">${esc(t)}</h3>`;
     const building = objs.filter(g => !built(g));
     box.innerHTML = (building.length ? head(L('objBuilding')) + building.map(objCard).join('') : '')
@@ -539,6 +559,7 @@
         st.down != null && L('fDownTo', { x: money(st.down, c) }),
         st.monthly != null && L('fMonthlyTo', { x: money(st.monthly, c) }),
         st.rooms.size && L('fRoomsSel', { x: [...st.rooms].sort().map(r => (r === '4' ? '4+' : r)).join(', ') }),
+        st.repair && $('fRepair').querySelector(`[data-v="${st.repair}"]`).textContent,
         B && B.area && (st.area[0] > B.area.min || st.area[1] < B.area.max) && L('fAreaSel', { a: n(st.area[0]), b: n(st.area[1]) }),
       ].filter(Boolean);
       $('fSum').textContent = parts.join(' · ') || L('fAll');
@@ -551,7 +572,7 @@
     if (window.__wiz) window.__wiz();
     // Как на elitka.kg: без фильтра — ЖК; выбрали взнос, платёж, комнаты или площадь — сами квартиры
     // (в карточке — ЖК и адрес), нажатие открывает квартиру
-    const filtered = st.down != null || st.monthly != null || st.rooms.size > 0
+    const filtered = st.down != null || st.monthly != null || st.rooms.size > 0 || !!st.repair
       || !!(B && B.area && (st.area[0] > B.area.min || st.area[1] < B.area.max));
     if (list.length && !filtered) {
       drawObjs(list);
