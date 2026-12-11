@@ -1667,3 +1667,11 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 .ai-fab::before { animation-name: aiFabRingY; }
 @keyframes aiFabRingY { 0% { box-shadow: 0 0 0 0 rgba(255, 214, 0, .5); } 70%, 100% { box-shadow: 0 0 0 14px rgba(255, 214, 0, 0); } }
 .ai-fab-ava em { box-shadow: 0 0 0 2.5px #111 !important; }
+
+/* Полоса цифр «Кут» без жёлтого фона (просьба 11.12.2026): белая карточка с тонкой рамкой, жёлтая черта под числом */
+.kstats-in { background: #fff !important; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(16, 24, 40, .04); }
+.kstat b { position: relative; padding-bottom: 10px; }
+.kstat b::after { content: ''; position: absolute; left: 0; bottom: 0; width: 32px; height: 4px; border-radius: 2px; background: var(--y); }
+.kstat span { color: #5b5f6a; margin-top: 4px; }
+.kstat + .kstat::before { background: var(--line); }
+@media (max-width: 760px) { .kstat:nth-child(n+3) { border-top-color: var(--line); } }
