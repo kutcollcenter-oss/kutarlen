@@ -1683,3 +1683,7 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 /* Квартира без фото (вторички из базы «Кут»): нет серого пустого блока, отметки — обычной строкой */
 .apt-page .gallery-wrap.no-photos { margin: 8px 0 0 !important; }
 .apt-page .gallery-wrap.no-photos .tags { position: static !important; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
+
+/* Значок адреса в цвете логотипа (просьба 11.12.2026): жёлтая метка без чёрного контура, белая точка */
+.zk-addr svg, .zkp-addr svg, .cards .card-addr svg, .apt-page .addr svg { color: #FFD600 !important; fill: #FFD600 !important; stroke: #F2C200 !important; stroke-width: 1.5 !important; }
+.zk-addr svg circle, .zkp-addr svg circle, .cards .card-addr svg circle, .apt-page .addr svg circle { fill: #fff !important; }
