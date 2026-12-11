@@ -117,6 +117,8 @@ function zkState(c) {
 const pub = (r, a, req, lang = langOf(req)) => {
   const p = publicApt(a, r.settings, base(req), `/${r.slug}`, lang);
   if (a.finish) p.finish = String(a.finish); // ремонт вторички из базы «Кут» — строкой на странице ЖК
+  if (a.kutBaseId) p.exactFloor = true; // вторичка из базы «Кут»: этаж точный, не «от N эт.»
+  if (a.flatPos) p.flatPos = Number(a.flatPos); // какая квартира на площадке по счёту слева направо (вторички из базы «Кут»)
   // Фото квартиры (планировка, ремонт), за ними — фото дома из её ЖК (zk: true — для страницы и карточки ЖК)
   const c = complexes.get(complexes.keyOf(a));
   p.photos = [...p.photos.map(x => ({ ...x, zk: false })), ...((c && c.photos) || []).map(n => ({ ...photoUrls(n), zk: true }))];
@@ -951,7 +953,7 @@ function realtorRow(r, req, stats) {
     id: r.id, name: r.settings.name, slug: r.slug, url: siteUrl(req, r), login: u ? u.login : '',
     role: u ? u.role : '', status: statusOf(r), plan: r.plan, blocked: !!r.blocked, note: r.note || '',
     createdAt: r.createdAt, apartments: aptsOf(r.id).length, visitors30: st.visitors, wa30: st.wa, lastActivity: st.last,
-    partnerCta: r.partnerCta !== false, aiAccess: aiAllowed(r), kutAccess: kutAllowed(r), baseInst: r.baseInst !== false, baseCash: r.baseCash === true,
+    partnerCta: r.partnerCta !== false, aiAccess: aiAllowed(r), kutAccess: kutAllowed(r), baseInst: r.baseInst === true, baseCash: r.baseCash === true,
     companyId: r.companyId || 'kut',
   };
 }
@@ -987,8 +989,9 @@ app.post('/api/owner/realtors', requireAuth, ownerOnly, (req, res) => {
   D().realtors.push(r);
   D().users.push({ id: db.newId(), login, role: 'realtor', realtorId: r.id, ...auth.hashPassword(password), createdAt: new Date().toISOString() });
   // По умолчанию новый менеджер пустой; копии квартир владельца — только если отмечено при создании
-  // Сотрудник Кут — получает «Базу Кут» сразу; остальным — копии, только если отмечено
-  const copied = kut.isKut(r) ? kut.syncManager(r).added : b.copyApartments === true ? copyOwnerApartments(req.realtor, r).copied : 0;
+  // Галочка «Скопировать мои квартиры в рассрочку» = сразу «Моя рассрочка: даю» (дальше обновляются сами); иначе обе кнопки выключены
+  r.baseInst = b.copyApartments === true; r.baseCash = false;
+  const copied = r.baseInst ? kut.syncManager(r).added : 0;
   db.save();
   res.json({ realtor: realtorRow(r, req, {}), password, copied }); // пароль показывается один раз
 });
@@ -1088,11 +1091,11 @@ app.put('/api/owner/realtors/:id', requireAuth, ownerOnly, (req, res) => {
   if ('note' in b) r.note = String(b.note || '').slice(0, 300);
   if ('partnerCta' in b) r.partnerCta = !!b.partnerCta;
   if ('kutAccess' in b) r.kutAccess = b.kutAccess === true;
-  if ('companyId' in b && companies.validId(b.companyId)) { r.companyId = b.companyId; kut.syncManager(r); } // стал сотрудником Кут — получает базу
+  if ('companyId' in b && companies.validId(b.companyId)) r.companyId = b.companyId; // квартиры владельца — отдельными кнопками ниже, не этим
   if ('aiAccess' in b) r.aiAccess = b.aiAccess === true;
   // Какие квартиры владельца получает сотрудник Кут: рассрочку и/или наличные — только владелец (этот маршрут ownerOnly)
   if ('baseInst' in b || 'baseCash' in b) {
-    if ('baseInst' in b) r.baseInst = b.baseInst !== false;
+    if ('baseInst' in b) r.baseInst = b.baseInst === true;
     if ('baseCash' in b) r.baseCash = b.baseCash === true;
     kut.syncManager(r);
   }
@@ -1273,6 +1276,12 @@ app.use((req, res) => res.status(404).send(pages.renderInvalid(D().product, base
     D().done.kutSync = true;
     db.save();
     console.log(`База Кут: менеджеров ${k.managers}, добавлено ${k.added}, обновлено ${k.updated}, узнано старых копий ${k.linked}, оставлено у менеджеров ${k.kept}`);
+  }
+  // Один раз (11.12.2026): кнопки «Моя рассрочка» / «Мои наличные» стали отдельными от «Сотрудник Кут». Кто сейчас сотрудник
+  // Кут — рассрочку получал и раньше, оставляем ему «Моя рассрочка: даю»; остальным обе кнопки выключены.
+  if (!D().done.baseFlags) {
+    for (const r of D().realtors) if (!isOwnerRealtor(r) && r.baseInst === undefined) r.baseInst = kut.isKut(r);
+    D().done.baseFlags = true; db.save();
   }
   // Сданные дома «Кут» (lib/kut-objects.js) — записями ЖК, чтобы владелец добавил им фото в кабинете
   // (раздел «Сданные», решение 11.12.2026). Каждый — один раз: удалённый владельцем ЖК не появится снова.

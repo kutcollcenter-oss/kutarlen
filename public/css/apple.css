@@ -1675,3 +1675,11 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 .kstat span { color: #5b5f6a; margin-top: 4px; }
 .kstat + .kstat::before { background: var(--line); }
 @media (max-width: 760px) { .kstat:nth-child(n+3) { border-top-color: var(--line); } }
+
+/* Страница ЖК: подсказка про схему этажа для вторичек из базы «Кут» (номер квартиры на площадке) */
+.zkp-pos-hint { margin: 4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #fff8d6; border-left: 3px solid var(--y, #ffd600); font-size: 14px; line-height: 1.45; color: #3a3a3a; }
+.zk-apt.no-ph .zk-apt-body { padding-top: 16px; }
+
+/* Квартира без фото (вторички из базы «Кут»): нет серого пустого блока, отметки — обычной строкой */
+.apt-page .gallery-wrap.no-photos { margin: 8px 0 0 !important; }
+.apt-page .gallery-wrap.no-photos .tags { position: static !important; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; }
