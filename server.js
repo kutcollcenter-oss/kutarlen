@@ -103,8 +103,20 @@ const ctxOf = (r, req) => ({ s: localizeSettings(r.settings, langOf(req)), base:
 // У каждого фото — отметка zk: «фото ЖК» (для страницы и карточки ЖК) или только для квартиры (планировки и т.п.)
 // ЖК — одна запись: адрес, район, город, карта (квартиры берут их у своего ЖК)
 const complexes = require('./lib/complexes').mount({ D: () => D(), save: () => db.save() });
+// ЖК сдан или строится — для разделов «Строящиеся» / «Построенные объекты». Строится: срок сдачи впереди или у кого-то
+// есть квартиры в рассрочку (их продают, пока дом строится). Сдан: дом «Кут» из списка сданных, «Сдан…» или срок прошёл.
+// Не знаем — '' (страница решит по квартирам). Список ЖК с рассрочкой пересчитываем не чаще раза в 10 секунд.
+let instKeys = null, instAt = 0;
+function zkState(c) {
+  if (!instKeys || Date.now() - instAt > 10e3) { instKeys = new Set(D().apartments.filter(a => (a.type || 'installment') === 'installment').map(a => complexes.keyOf(a))); instAt = Date.now(); }
+  const st = complexes.stagesOf(c.handover), now = new Date(), nowQ = now.getFullYear() * 10 + Math.floor(now.getMonth() / 3) + 1;
+  if (st.some(x => x.y * 10 + (x.q || 4) >= nowQ)) return 'building';
+  if (zkBuilt(c)) return 'built';
+  return instKeys.has(c.key) ? 'building' : '';
+}
 const pub = (r, a, req, lang = langOf(req)) => {
   const p = publicApt(a, r.settings, base(req), `/${r.slug}`, lang);
+  if (a.finish) p.finish = String(a.finish); // ремонт вторички из базы «Кут» — строкой на странице ЖК
   // Фото квартиры (планировка, ремонт), за ними — фото дома из её ЖК (zk: true — для страницы и карточки ЖК)
   const c = complexes.get(complexes.keyOf(a));
   p.photos = [...p.photos.map(x => ({ ...x, zk: false })), ...((c && c.photos) || []).map(n => ({ ...photoUrls(n), zk: true }))];
@@ -115,6 +127,7 @@ const pub = (r, a, req, lang = langOf(req)) => {
   if (c) {
     p.inZk = true;
     p.zkMultiStage = complexes.stagesOf(c.handover).length > 1;
+    p.zkState = zkState(c); // «Строящиеся» / «Построенные» на главной (public/js/app.js)
     if (!p.zkMultiStage && p.handover) { const lbl = handoverLabel(p.handover, lang); p.tags = p.tags.filter(t => t !== lbl); p.zkTag = lbl; p.handover = ''; } // zkTag — для карточки ЖК на главной
   }
   return p;
@@ -632,11 +645,20 @@ app.get('/api/admin/complexes', requireAuth, (req, res) => {
       stages: complexes.stagesOf(c.handover).map(complexes.stageText), // несколько этапов — квартира выбирает свой
       details: c.details || '', detailsKy: c.detailsKy || '',
       canEdit: canEditComplex(c, req, c.key), mineCreated: c.createdBy === req.realtor.id,
+      built: zkBuilt(c), // раздел «Сданные» в кабинете
+
     };
   }).sort((a, b) => b.mine - a.mine || b.n - a.n || a.name.localeCompare(b.name, 'ru'));
   res.json(list);
 });
 
+// ЖК сдан: дом «Кут» из списка сданных, срок «Сдан…» или все этапы сдачи уже прошли
+const KUT_DONE = new Set(require('./lib/kut-objects').filter(o => o.done).map(o => zkPrep.zkKey(o.name)));
+function zkBuilt(c) {
+  if (KUT_DONE.has(c.key) || /сдан/i.test(c.handover || '')) return true;
+  const st = complexes.stagesOf(c.handover), now = new Date(), nowQ = now.getFullYear() * 10 + Math.floor(now.getMonth() / 3) + 1;
+  return st.length > 0 && st.every(x => x.y * 10 + (x.q || 4) < nowQ);
+}
 // Менять ЖК (адрес, район, город, карта, фото дома): владелец — любой; менеджер — только ЖК, который создал сам
 // и в котором пока только его квартиры (иначе поменял бы чужим).
 function canEditComplex(c, req, key) {
@@ -834,6 +856,7 @@ app.delete('/api/admin/apartments/:id', requireAuth, (req, res) => {
   const [a] = D().apartments.splice(i, 1);
   // Владелец удалил (продана) — убираем и у сотрудников Кут; менеджер удалил копию из базы — больше не добавляем
   if (isOwnerRealtor(req.realtor)) kut.ownerDeleted(a); else kut.managerDeleted(req.realtor, a);
+  resale.deleted(a); // вторичку из базы «Кут» сверка больше не вернёт
   db.save();
   (a.photos || []).forEach(removePhotoFiles);
   res.json({ ok: true });
@@ -977,6 +1000,21 @@ const aptSig = a => [typeOf(a), cityOf(a), String(a.title || '').trim().toLowerC
 const kut = require('./lib/kut-sync').mount({ D, db, companies, isOwnerRealtor, ownerRealtor, typeOf, isCashType, aptSig,
   // Срок сдачи в ЖК форма берёт из карточки ЖК («2028» → «IV квартал 2028») — это не правка менеджера, не сравниваем
   norm: (k, v) => (k === 'handover' ? '' : k === 'photos' ? cleanPhotos(v) || [] : v) });
+
+// Вторички из базы «Кут» (lib/kut-resale.js): каждый день в 12:00 — в квартиры «в наличии» владельца
+const resale = require('./lib/kut-resale').mount({ D, db, newId: db.newId, complexes, zkKey: zkPrep.zkKey, ownerRealtor });
+const resaleView = () => { const c = resale.conf(); return { email: c.email || '', hasPassword: !!c.password, last: c.last || null,
+  count: D().apartments.filter(a => a.kutBaseId).length }; };
+app.get('/api/admin/kut-resale', requireAuth, ownerOnly, (req, res) => res.json(resaleView()));
+// Почта и пароль базы — их вписывает владелец; пароль обратно в кабинет не отдаём (пустое поле — оставить прежний)
+app.put('/api/admin/kut-resale', requireAuth, ownerOnly, (req, res) => {
+  const b = req.body || {}, c = resale.conf();
+  if ('email' in b) c.email = String(b.email || '').trim().slice(0, 120);
+  if (b.password) c.password = String(b.password).slice(0, 200);
+  if (b.clear) { c.email = ''; c.password = ''; }
+  db.save(); res.json(resaleView());
+});
+app.post('/api/admin/kut-resale/run', requireAuth, ownerOnly, async (req, res) => { await resale.run(); res.json(resaleView()); });
 
 // Копии квартир в кабинет r. Не повторяются: уже скопированные (copiedFrom), такие же квартиры (aptSig)
 // и копии из прошлой версии (по названию, площади и главному фото). Не больше свободного места в лимите r.
@@ -1229,6 +1267,19 @@ app.use((req, res) => res.status(404).send(pages.renderInvalid(D().product, base
     db.save();
     console.log(`База Кут: менеджеров ${k.managers}, добавлено ${k.added}, обновлено ${k.updated}, узнано старых копий ${k.linked}, оставлено у менеджеров ${k.kept}`);
   }
+  // Сданные дома «Кут» (lib/kut-objects.js) — записями ЖК, чтобы владелец добавил им фото в кабинете
+  // (раздел «Сданные», решение 11.12.2026). Каждый — один раз: удалённый владельцем ЖК не появится снова.
+  {
+    const own = ownerRealtor(), made = (D().done.kutBuiltZk = D().done.kutBuiltZk || {});
+    let n = 0;
+    for (const o of require('./lib/kut-objects')) {
+      if (!o.done || made[o.name] || !own) continue;
+      const r = complexes.create(o.name, { address: o.address || '', handover: o.when || 'Сдан', floors: parseInt(o.floors) || 0 }, own.id);
+      made[o.name] = true;
+      if (r.key && !r.exists) n++;
+    }
+    if (n) { db.save(); console.log(`ЖК для сданных домов «Кут»: добавлено ${n}`); }
+  }
   // Один раз: срок сдачи, этажность и описание — из квартир в их ЖК. Перед этим — копия базы.
   if (!D().done.zkInfo) {
     const dir = path.join(db.DATA_DIR, 'backups');
@@ -1274,6 +1325,7 @@ app.use((req, res) => res.status(404).send(pages.renderInvalid(D().product, base
   }
   analytics.prune();
   db.scheduleBackups();
+  resale.schedule(); // вторички из базы «Кут» — каждый день в 12:00 по Бишкеку
   // Цвет фона логотипов менеджеров — заранее, чтобы плашка была уже на первой странице
   D().realtors.forEach(r => r.settings && r.settings.logo && logoBg.warm(r.settings.logo));
   // На сервере HOST=127.0.0.1: сайт доступен только через nginx (HTTPS), напрямую порт закрыт

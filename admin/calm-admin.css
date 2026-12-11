@@ -261,3 +261,8 @@ body *:not(code):not(pre) { text-transform: none !important; }
   .auth-help-q { font-size: 15px; }
   .auth-help, .auth-help * { font-family: var(--font) !important; letter-spacing: 0 !important; text-transform: none !important; }
 }
+
+/* Квартиры: разделы «Строящиеся» / «Сданные» (11.12.2026) */
+.zk-part { font-size: 19px; font-weight: 600; margin: 22px 0 8px; display: flex; align-items: center; gap: 8px; }
+.zk-part span { font-size: 13px; font-weight: 500; opacity: .6; }
+#zkGrid[hidden] { display: none; }

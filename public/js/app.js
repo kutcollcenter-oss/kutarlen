@@ -473,7 +473,8 @@
       || ((a.stages || []).length && a.stages.every(x => x.y * 10 + (x.q || 4) < nowQ)));
     // ЖК квартир «за наличные» — среди построенных, если ни у одной квартиры нет будущего года сдачи (Городок Алтай 2028 — строится)
     const future = g => g.some(a => ([a.handover, a.zkTag, ...(a.tags || [])].join(' ').match(/20\d\d/g) || []).some(y => +y >= now.getFullYear()));
-    const built = g => isBuilt(g) || (g[0].type === 'cash' && !future(g));
+    // Сервер знает про ЖК больше (zkState): срок сдачи ЖК, рассрочка у других менеджеров, сданные дома «Кут»
+    const built = g => (g[0].zkState ? g[0].zkState === 'built' : isBuilt(g) || (g[0].type === 'cash' && !future(g)));
     const groups = groupObjs(list), objs = groups.filter(g => g[0].zk && g[0].type !== 'land'), rest = groups.filter(g => !objs.includes(g));
     // Сданные дома компании (у менеджеров «Кут», сервер — kutBuilt): показываем в «Построенных» у квартир и у наличных,
     // кроме тех, чей ЖК уже есть карточкой выше

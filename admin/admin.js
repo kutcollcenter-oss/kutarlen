@@ -485,18 +485,28 @@
       <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
         <input type="search" id="lq" placeholder="Поиск квартиры: ЖК, адрес, площадь" value="${esc(listQuery)}" autocomplete="off"></label>
       ${me.realtor.plan.maxApartments && apts.length >= me.realtor.plan.maxApartments ? `<p class="${apts.length >= me.realtor.plan.maxApartments ? 'warn' : 'hint'}" style="margin-top:-6px">Тариф: ${apts.length} из ${flats(me.realtor.plan.maxApartments)}${apts.length >= me.realtor.plan.maxApartments ? ' — лимит исчерпан, новые добавить нельзя' : ''}</p>` : ''}
-      <div id="zkGrid" class="zk-grid">
-        ${shown.map(c => {
-          const mine = byKey.get(c.key) || [];
-          const img = c.photos[0] ? zkPhoto(c.photos[0]) : mine[0] && mine[0].computed.photos[0] ? mine[0].computed.photos[0].thumb : '';
-          return tile(`#zk/${encodeURIComponent(c.key)}`, c.name, [c.district, c.address].filter(Boolean).join(' · ') || c.city, img, mine.length ? `Моих квартир: ${mine.length}` : 'Квартир пока нет — добавьте');
-        }).join('')}
-        ${tile('#zk/_none', 'Без ЖК', 'Вторичка, дома и участки', none[0] && none[0].computed.photos[0] ? none[0].computed.photos[0].thumb : '', none.length ? `Квартир: ${none.length}` : 'Пусто')}
+      <div id="zkGrid">
+        ${(() => {
+          // Два раздела, как на сайте (решение 11.12.2026): «Строящиеся» и «Сданные». У сданного без фото — подсказка добавить фото дома
+          const zkTile = c => {
+            const mine = byKey.get(c.key) || [];
+            const img = c.photos[0] ? zkPhoto(c.photos[0]) : mine[0] && mine[0].computed.photos[0] ? mine[0].computed.photos[0].thumb : '';
+            const count = mine.length ? `Моих квартир: ${mine.length}` : c.built ? (c.photos.length ? `Фото дома: ${c.photos.length}` : 'Нет фото дома — добавьте') : 'Квартир пока нет — добавьте';
+            return tile(`#zk/${encodeURIComponent(c.key)}`, c.name, [c.district, c.address].filter(Boolean).join(' · ') || c.city, img, count);
+          };
+          const building = shown.filter(c => !c.built), built = shown.filter(c => c.built);
+          const part = (title, hint, list, extra = '') => list.length || extra ? `<h2 class="zk-part">${title} <span>${list.length}</span></h2>${hint ? `<p class="hint" style="margin:-4px 0 10px">${hint}</p>` : ''}<div class="zk-grid">${list.map(zkTile).join('')}${extra}</div>` : '';
+          return part('Строящиеся', '', building)
+            + part('Сданные', isOwner() ? 'Фото этих домов клиенты видят на сайте в разделе «Построенные объекты». Откройте дом и добавьте фото.' : '', built,
+              tile('#zk/_none', 'Без ЖК', 'Вторичка, дома и участки', none[0] && none[0].computed.photos[0] ? none[0].computed.photos[0].thumb : '', none.length ? `Квартир: ${none.length}` : 'Пусто'));
+        })()}
       </div>
+      ${isOwner() ? '<div id="resale"></div>' : ''}
       <div id="items"></div>
     </div>`;
     bindNav();
     bindInstall();
+    if (isOwner()) drawResale(document.getElementById('resale'));
     // Поиск — сразу по всем квартирам (вместо ЖК показываем найденные квартиры)
     const drawItems = () => {
       const q = listQuery.trim().toLowerCase();
@@ -592,6 +602,34 @@
   function zkPhotosHtml(photos, edit) {
     return photos.map((p, i) => `<div class="photo"><img src="${zkPhoto(p)}" alt="">${i === 0 ? '<span class="main">Главное</span>' : ''}
       ${edit ? `<div class="pa">${i ? `<button type="button" data-main="${i}" title="Сделать главным">★</button>` : ''}<button type="button" data-rm="${i}" title="Убрать">✕</button></div>` : ''}</div>`).join('');
+  }
+
+  // «Вторички из базы Кут» (владелец): каждый день в 12:00 сервер сам сверяет base.kutstroy.kg/pere-list с квартирами «в наличии».
+  // Почту и пароль базы владелец вписывает сам; пароль обратно не показываем
+  async function drawResale(box) {
+    if (!box) return;
+    let v; try { v = await api('GET', '/api/admin/kut-resale'); } catch (e) { return; }
+    const when = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const last = !v.last ? 'Ещё не сверяли.'
+      : v.last.ok ? `Последняя сверка ${when(v.last.at)}: в базе ${v.last.total}, добавлено ${v.last.added}, обновлено ${v.last.updated}, убрано проданных ${v.last.removed}${v.last.twins ? `, уже были у вас вручную: ${v.last.twins}` : ''}.`
+      : `Последняя сверка ${when(v.last.at)} не удалась: ${esc(v.last.error)}`;
+    box.innerHTML = `<div class="card resale" style="margin-top:22px">
+      <h2 style="margin-top:0">Вторички из базы Кут</h2>
+      <p class="hint" style="margin:-4px 0 12px">Каждый день в 12:00 сайт сам заходит в «Список перепродаж» базы Кут: новые вторички добавляет к вашим квартирам «в наличии», цену, площадь и этаж обновляет, проданные убирает. На сайт идут только ЖК, блок, этаж, м² и цена — номер квартиры, комиссия и комментарии не показываются. Сейчас на сайте вторичек из базы: <b>${v.count}</b>.</p>
+      <div class="grid2">
+        <label class="f"><span>Почта для входа в базу</span><input id="rsEmail" type="email" autocomplete="off" value="${esc(v.email)}" placeholder="name@kutstroy.kg"></label>
+        <label class="f"><span>Пароль базы</span><input id="rsPass" type="password" autocomplete="new-password" placeholder="${v.hasPassword ? 'сохранён — оставьте пустым' : 'пароль от base.kutstroy.kg'}"></label>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="rsSave">Сохранить</button><button class="btn" id="rsRun" ${v.email && v.hasPassword ? '' : 'disabled'}>Сверить сейчас</button></div>
+      <p class="${v.last && !v.last.ok ? 'warn' : 'hint'}" style="margin:12px 0 0">${last}</p>
+    </div>`;
+    box.querySelector('#rsSave').onclick = async () => {
+      try { await api('PUT', '/api/admin/kut-resale', { email: box.querySelector('#rsEmail').value, password: box.querySelector('#rsPass').value }); toast('Сохранено. Сверка — каждый день в 12:00'); drawResale(box); } catch (e) { if (e.message !== 'auth') toast(e.message); }
+    };
+    box.querySelector('#rsRun').onclick = async ev => {
+      ev.target.disabled = true; ev.target.textContent = 'Сверяю…';
+      try { const r = await api('POST', '/api/admin/kut-resale/run'); toast(r.last && r.last.ok ? 'Вторички сверены' : 'Сверка не удалась'); renderList(); } catch (e) { if (e.message !== 'auth') toast(e.message); drawResale(box); }
+    };
   }
 
   async function renderZk(key) {
