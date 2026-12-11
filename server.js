@@ -1060,8 +1060,8 @@ app.put('/api/admin/seo', requireAuth, ownerOnly, (req, res) => {
 app.put('/api/admin/kut-resale', requireAuth, ownerOnly, (req, res) => {
   const b = req.body || {}, c = resale.conf();
   if ('email' in b) c.email = String(b.email || '').trim().slice(0, 120);
-  if (b.password) c.password = String(b.password).slice(0, 200);
-  if (b.clear) { c.email = ''; c.password = ''; }
+  if (b.password) resale.setPassword(b.password); // хранится зашифрованным (lib/kut-resale.js)
+  if (b.clear) { c.email = ''; resale.setPassword(''); }
   db.save(); res.json(resaleView());
 });
 app.post('/api/admin/kut-resale/run', requireAuth, ownerOnly, async (req, res) => { await resale.run(); res.json(resaleView()); });
