@@ -1261,11 +1261,11 @@
       document.querySelectorAll('#ptabs [data-t]').forEach(b => { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-selected', b.dataset.t === t); });
       document.querySelectorAll('[data-ptab]').forEach(el => { el.hidden = el.dataset.ptab !== t; });
       document.getElementById('psave').hidden = t === 'pw';
-      document.querySelectorAll('.side-sub').forEach(a => a.classList.toggle('on', a.dataset.ptabLink === t));
+      document.querySelectorAll('.side-sub[data-ptab-link]').forEach(a => a.classList.toggle('on', a.dataset.ptabLink === t));
       if (location.hash !== `#settings/${t}`) history.replaceState(null, '', `#settings/${t}`);
     };
     // Подпункт бокового меню на этой же странице — просто переключаем вкладку (несохранённые поля не теряются)
-    document.querySelectorAll('.side-sub').forEach(a => { a.onclick = e => { e.preventDefault(); showTab(a.dataset.ptabLink); window.scrollTo(0, 0); }; });
+    document.querySelectorAll('.side-sub[data-ptab-link]').forEach(a => { a.onclick = e => { e.preventDefault(); showTab(a.dataset.ptabLink); window.scrollTo(0, 0); }; });
     document.getElementById('ptabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { showTab(b.dataset.t); window.scrollTo(0, 0); } };
     showTab(profileTab);
     if (isOwner()) drawSeo(document.getElementById('seoBox'));
