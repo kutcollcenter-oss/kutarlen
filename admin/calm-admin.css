@@ -278,3 +278,10 @@ body *:not(code):not(pre) { text-transform: none !important; }
 .auth .login h2 { text-align: center; }
 .auth .remember-hint { display: none; }
 .auth-help, .auth-help * { font-family: var(--font) !important; letter-spacing: 0 !important; text-transform: none !important; }
+
+/* Вход в кабинет: фоном — аэрофото ЖК «Кут» (как на входе в базу Кут), затемнённое, форма поверх (11.12.2026) */
+.auth { background: linear-gradient(rgba(10, 10, 12, .62), rgba(10, 10, 12, .78)), url(/img/login-bg.webp) center / cover no-repeat fixed !important; }
+@media (max-width: 760px) { .auth { background: linear-gradient(rgba(10, 10, 12, .62), rgba(10, 10, 12, .8)), url(/img/login-bg-m.webp) center / cover no-repeat !important; } }
+.auth-cover, .auth-side { background: transparent !important; }
+.auth .login, .auth-help { background: rgba(28, 28, 32, .86) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.auth { position: fixed !important; inset: 0; z-index: 50; overflow-y: auto; width: auto !important; margin: 0 !important; }
