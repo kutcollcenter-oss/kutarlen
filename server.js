@@ -48,6 +48,11 @@ app.use((req, res, next) => {
   next();
 });
 
+// Защита от сбора данных чужими программами (lib/guard.js, 11.12.2026): сборщики — отказ, Google/Яндекс — только настоящие,
+// не больше 60 страниц в минуту и 1000 в час с одного адреса, фото нельзя вставлять на чужие сайты
+const guard = require('./lib/guard');
+app.use(guard.mount({ hosts: ['kvartiry.asia', 'localhost', '127.0.0.1'] }));
+
 // Защитные заголовки для всех страниц
 app.use((req, res, next) => {
   // Страница зависит от выбранного языка (cookie) — кэши должны это учитывать
@@ -316,7 +321,7 @@ app.get('/kvartira/:id', (req, res) => {
 app.get('/privacy', (req, res) => res.redirect(302, '/'));
 // Поисковикам: кабинеты и служебные адреса не индексировать, карта сайта — /sitemap.xml
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(
-  `User-agent: *\nDisallow: /admin\nDisallow: /*/admin\nDisallow: /api/\nDisallow: /map/\n\nSitemap: ${base(req)}/sitemap.xml\n`));
+  `User-agent: *\nDisallow: /admin\nDisallow: /*/admin\nDisallow: /api/\nDisallow: /map/\n\n${guard.ROBOTS_BLOCK}\nSitemap: ${base(req)}/sitemap.xml\n`));
 
 // Карта сайта для Google и Яндекса: страница сервиса, сайты менеджеров с оплаченным доступом и их квартиры.
 // Каталог на сайте рисуется скриптом, поэтому здесь поисковик сразу получает все адреса квартир.
