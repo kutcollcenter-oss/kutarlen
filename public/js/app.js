@@ -233,7 +233,7 @@
     const isNew = !cashLike(st.type);
     $('fDownWrap').hidden = !isNew;
     $('fMonthlyWrap').hidden = !isNew;
-    $('fRoomsWrap').hidden = st.type === 'commercial' || st.type === 'land';
+    $('fRoomsWrap').hidden = st.type === 'commercial' || st.type === 'land' || st.type === 'cash'; // за наличные — без комнат
     const land = st.type === 'land';
     $('lArea').textContent = L(land ? 'areaSot' : 'areaM2');
     $('sortPpm').textContent = L(land ? 'sortPpmLand' : 'sortPpm');
