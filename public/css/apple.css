@@ -1690,3 +1690,6 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 /* Карточка без фото: кнопка «Подробнее» сразу под текстом, карточка не тянется на высоту соседней с фото (просьба 11.12.2026) */
 .zk-apt.no-ph { align-self: start; }
 .zk-apt.no-ph .zk-apt-btn { margin-top: 12px; }
+/* За наличные: площадь сразу видна, кнопка «Точная сумма и площадь» не нужна */
+.filter.f-cash .f-extra { display: block !important; }
+.filter.f-cash .f-more { display: none !important; }

@@ -233,6 +233,8 @@
     const isNew = !cashLike(st.type);
     $('fDownWrap').hidden = !isNew;
     $('fMonthlyWrap').hidden = !isNew;
+    // За наличные и участки сумм нет — площадь видна сразу, без кнопки «Точная сумма и площадь» (просьба 11.12.2026)
+    $('filter').classList.toggle('f-cash', !isNew);
     $('fRoomsWrap').hidden = st.type === 'commercial' || st.type === 'land' || st.type === 'cash'; // за наличные — без комнат
     const land = st.type === 'land';
     $('lArea').textContent = L(land ? 'areaSot' : 'areaM2');
