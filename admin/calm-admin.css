@@ -311,3 +311,6 @@ body *:not(code):not(pre) { text-transform: none !important; }
 .auth .login .btn-primary { background: rgba(255, 255, 255, .92) !important; color: #111 !important; border-color: transparent !important; }
 .auth-help .auth-wa.ghost { background: rgba(255, 255, 255, .08) !important; border-color: rgba(255, 255, 255, .22) !important; }
 .auth .login h2, .auth-help-q, .auth .login label.f > span { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+/* Логин и пароль — подсказкой внутри поля (просьба 11.12.2026); подпись остаётся для чтения с экрана */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.auth .login input::placeholder { color: rgba(255, 255, 255, .62); opacity: 1; }

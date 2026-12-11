@@ -201,8 +201,8 @@
       <section class="auth-side">
         <form class="login" id="lf">
           <h2>Вход в кабинет</h2>
-          <label class="f"><span>Логин</span><input type="text" id="lg" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${preLogin}"></label>
-          <label class="f"><span>Пароль</span><input type="password" id="pw" autocomplete="current-password" required></label>
+          <label class="f"><span class="sr-only">Логин</span><input type="text" id="lg" placeholder="Логин" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${preLogin}"></label>
+          <label class="f"><span class="sr-only">Пароль</span><input type="password" id="pw" placeholder="Пароль" autocomplete="current-password" required></label>
           <label class="check remember"><input type="checkbox" id="rm"> <span>Это мой телефон или компьютер — не выходить</span></label>
           <p class="hint remember-hint">На чужом устройстве не ставьте галочку: кабинет сам закроется через час без действий или когда закроете вкладку.</p>
           ${loginNote ? `<p class="note-box">${esc(loginNote)}</p>` : ''}
