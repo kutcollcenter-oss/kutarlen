@@ -1219,7 +1219,6 @@
         <div class="card" data-ptab="ky"><h2 style="margin-top:0">Кыргызская версия сайта</h2>
           <div class="hint" style="margin:-4px 0 12px">Эти тексты видят клиенты, которые нажали на сайте «Кыр». Пустое поле — покажется русский текст. Серым в поле подсказан ваш русский вариант.</div>
           ${[['heroKicker', 'Надпись над заголовком'], ['tagline', 'Заголовок первого экрана'], ['role', 'Кем работаете'], ['heroPoints', 'Пункты под кнопками', 1],
-            ['steps', 'Как работает рассрочка — шаги', 1], ['documents', 'Какие документы нужны', 1],
             ['faq', 'Вопросы и ответы', 1]]
             .map(([k, label, area]) => `<label class="f"><span>${label} — по-кыргызски</span>${area
               ? `<textarea name="${k}Ky" rows="5" placeholder="${esc(s[k])}">${esc(s[k + 'Ky'])}</textarea>`
@@ -1231,8 +1230,6 @@
           <button type="button" class="btn btn-block" id="newsAdd">+ Добавить новость</button>
         </div>
         <div class="card" data-ptab="texts"><h2 style="margin-top:0">Блоки главной</h2>
-          ${t('steps', 'Как работает рассрочка — шаги', 'Каждый шаг с новой строки. Пишите свои условия: с кем договор, как платёж. Пустое поле — шагов на сайте не будет')}
-          ${t('documents', 'Какие документы нужны', 'Каждый пункт с новой строки. Пустое поле — пункт скрыт')}
           <div class="f"><span>Отзывы клиентов</span>
             <div id="revList" class="rev-list"></div>
             <button type="button" class="btn btn-block" id="revAdd">+ Добавить отзыв</button>
