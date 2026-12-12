@@ -1693,3 +1693,10 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 /* За наличные: площадь сразу видна, кнопка «Точная сумма и площадь» не нужна */
 .filter.f-cash .f-extra { display: block !important; }
 .filter.f-cash .f-more { display: none !important; }
+
+/* Нижнее меню на телефоне: выбранный и нажатый пункт — жёлтым, в цвет логотипа (просьба 12.12.2026) */
+.tabbar .tab.on, .tabbar .tab:active { background: linear-gradient(180deg, #FFE040, #FFD600) !important; color: #111 !important; font-weight: 600; box-shadow: 0 4px 14px rgba(255, 196, 0, .35); }
+.tabbar .tab.on svg, .tabbar .tab:active svg { color: #111 !important; stroke: #111 !important; }
+.tabbar .tab { transition: background .2s ease, color .2s ease, transform .12s ease; -webkit-tap-highlight-color: transparent; }
+.tabbar .tab:active { transform: scale(.96); }
+.tabbar .tab.tab-wa.on, .tabbar .tab.tab-wa:active { color: #111 !important; }
