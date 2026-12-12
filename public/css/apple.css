@@ -1700,3 +1700,7 @@ h2 .hl, h1 .hl, .hl { color: inherit !important; background: linear-gradient(180
 .tabbar .tab { transition: background .2s ease, color .2s ease, transform .12s ease; -webkit-tap-highlight-color: transparent; }
 .tabbar .tab:active { transform: scale(.96); }
 .tabbar .tab.tab-wa.on, .tabbar .tab.tab-wa:active { color: #111 !important; }
+
+/* Карточка ЖК: первоначальный взнос — жёлтой плашкой цвета логотипа (12.12.2026) */
+.zk-price.zk-down { justify-self: start; background: #FFD600; color: #1a1a1a; border-radius: 12px; padding: 8px 14px; font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+.zk-price.zk-down b { font-size: 20px; color: #111; }

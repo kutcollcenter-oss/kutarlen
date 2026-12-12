@@ -470,7 +470,10 @@
         <div class="zk-body">
           <h3 class="zk-name">${esc(name)}</h3>
           ${place && place !== name ? `<div class="zk-addr">${I.pin}<span>${esc(place)}</span></div>` : ''}
-          <div class="zk-price">${L('objFrom', { x: `<b>${money(main(best), c)}</b>` })}${unitWord ? ` <span>${unitWord}</span>` : ''}</div>
+          ${a0.installment
+            // Рассрочка — на виду первоначальный взнос, жёлтой плашкой (просьба 12.12.2026); платёж в месяц — в строках по комнатам
+            ? `<div class="zk-price zk-down">${L('objDown', { x: `<b>${money(Math.min(...g.map(a => a.o.down)), c)}</b>` })}</div>`
+            : `<div class="zk-price">${L('objFrom', { x: `<b>${money(main(best), c)}</b>` })}${unitWord ? ` <span>${unitWord}</span>` : ''}</div>`}
           ${kinds.size > 1 ? `<ul class="zk-kinds">${rows}</ul>` : `<div class="zk-one">${esc(a0.roomsLabel)} · ${L('objFrom', { x: `${+Math.min(...g.map(a => a.area)).toFixed(1)} ${a0.unit}` })}</div>`}
         </div>
     </a>`;
